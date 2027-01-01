@@ -197,9 +197,13 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
   );
 
   const priorCumFeedBags =
-    priorLogs.length > 0 ? priorLogs[priorLogs.length - 1].cumulativeFeedBags : 0;
+    priorLogs.length > 0
+      ? priorLogs[priorLogs.length - 1].cumulativeFeedBags
+      : Math.max(0, selectedFlock?.openingFeedBags ?? 0);
   const priorCumMort =
-    priorLogs.length > 0 ? priorLogs[priorLogs.length - 1].cumulativeMortality : 0;
+    priorLogs.length > 0
+      ? priorLogs[priorLogs.length - 1].cumulativeMortality
+      : Math.max(0, selectedFlock?.openingMortality ?? 0);
 
   const dailyFeed24hBags = roundTo(safeDayFeed + safeNightFeed, 3);
   const dailyFeed24hKg = roundTo(dailyFeed24hBags * bagWeightKg, 2);

@@ -449,4 +449,58 @@ describe('SRS Section 19 — Feed & Register Calculations', () => {
     expect(urDigest).toContain('طیب پولٹری فارمز');
     expect(urDigest).toContain('FLK-2026-04');
   });
+
+  it('Opening Lump Sum Test: mid-cycle flock reflects prior feed/mortality before logs, adds digital logs on top, and skips covered missing dates', () => {
+    const flock = makeFlock({
+      id: 'flk-lump',
+      flockNumber: 'FLK-LUMP-01',
+      placementDate: '2026-12-20',
+      initialBirdCount: 10000,
+      bagWeightKg: 50,
+      openingFeedBags: 40,
+      openingMortality: 25,
+      openingAsOfDate: '2026-12-28',
+    });
+
+    // 1. Before any digital logs exist
+    const summaryBefore = computeFlockSummary(flock, [], { todayIso: '2026-12-30' });
+    expect(summaryBefore.loggedDays).toBe(0);
+    expect(summaryBefore.cumulativeFeedBags).toBe(40);
+    expect(summaryBefore.cumulativeFeedKg).toBe(2000);
+    expect(summaryBefore.cumulativeMortality).toBe(25);
+    expect(summaryBefore.remainingBirds).toBe(9975);
+    expect(summaryBefore.feedPerBirdKg).toBe(0.2);
+
+    // detectMissingDates skips dates <= openingAsOfDate (2026-12-20..2026-12-28)
+    const missingBefore = detectMissingDates(flock, [], '2026-12-30');
+    expect(missingBefore).toEqual(['2026-12-29', '2026-12-30']);
+
+    // 2. Logging first digital entry (5 bags, 3 mort) on 2026-12-29 adds cleanly on top
+    const logs: DailyLog[] = [
+      makeLog({
+        flockId: flock.id,
+        date: '2026-12-29',
+        dayFeedBags: 2,
+        nightFeedBags: 3,
+        dayMortality: 2,
+        nightMortality: 1,
+      }),
+    ];
+
+    const computed = computeFlockLogs(flock, logs);
+    expect(computed).toHaveLength(1);
+    expect(computed[0].dailyFeedBags).toBe(5);
+    expect(computed[0].cumulativeFeedBags).toBe(45);
+    expect(computed[0].cumulativeFeedKg).toBe(2250);
+    expect(computed[0].dailyMortality24h).toBe(3);
+    expect(computed[0].cumulativeMortality).toBe(28);
+    expect(computed[0].remainingBirds).toBe(9972);
+
+    const summaryAfter = computeFlockSummary(flock, logs, { todayIso: '2026-12-30' });
+    expect(summaryAfter.cumulativeFeedBags).toBe(45);
+    expect(summaryAfter.cumulativeFeedKg).toBe(2250);
+    expect(summaryAfter.cumulativeMortality).toBe(28);
+    expect(summaryAfter.remainingBirds).toBe(9972);
+    expect(summaryAfter.missingDates).toEqual(['2026-12-30']);
+  });
 });

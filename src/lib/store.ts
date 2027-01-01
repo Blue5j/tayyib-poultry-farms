@@ -235,6 +235,9 @@ export interface CreateFlockInput {
   docSupplier: string;
   supervisorName: string;
   bagWeightKg?: number;
+  openingFeedBags?: number;
+  openingMortality?: number;
+  openingAsOfDate?: string;
   notes?: string;
   forceOverlap?: boolean;
 }
@@ -1033,6 +1036,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '') || `flk-${Date.now()}`;
 
+      const openingFeedBags =
+        data.openingFeedBags && Number.isFinite(data.openingFeedBags) && data.openingFeedBags > 0
+          ? data.openingFeedBags
+          : 0;
+      const openingMortality =
+        data.openingMortality && Number.isFinite(data.openingMortality) && data.openingMortality > 0
+          ? Math.floor(data.openingMortality)
+          : 0;
+      const openingAsOfDate = data.openingAsOfDate?.trim() || undefined;
+
       const flock: Flock = {
         id,
         flockNumber: data.flockNumber.trim(),
@@ -1045,6 +1058,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         supervisorName: data.supervisorName.trim() || 'Ashraf',
         status: 'active',
         bagWeightKg: data.bagWeightKg ?? settings.feedBagWeightKg,
+        ...(openingFeedBags > 0 ? { openingFeedBags } : {}),
+        ...(openingMortality > 0 ? { openingMortality } : {}),
+        ...(openingAsOfDate ? { openingAsOfDate } : {}),
         notes: data.notes?.trim() || '',
         createdAt: now,
         updatedAt: now,
@@ -1062,11 +1078,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
       }
 
+      const lumpSumNote =
+        openingFeedBags > 0 || openingMortality > 0
+          ? ` [Opening Lump Sum: ${openingFeedBags} bags, ${openingMortality} mort${openingAsOfDate ? ` through ${openingAsOfDate}` : ''}]`
+          : '';
+
       await appendAudit(
         'FLOCK_CREATE',
         'flock',
         flock.id,
-        `Created flock ${flock.flockNumber} in ${shed.name} (${flock.initialBirdCount} ${flock.breed} birds, placed ${flock.placementDate}).`,
+        `Created flock ${flock.flockNumber} in ${shed.name} (${flock.initialBirdCount} ${flock.breed} birds, placed ${flock.placementDate}).${lumpSumNote}`,
         null,
         flock as unknown as Record<string, unknown>
       );

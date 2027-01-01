@@ -76,6 +76,9 @@ rules_version = '2';
 //   - status: string (required, in ['planned', 'active', 'closed', 'completed'])
 //   - bagWeightKg: number (required, > 0 and <= 500)
 //   - notes: string (optional, 0..2000 chars)
+//   - openingFeedBags: number | null (optional, 0..10000000)
+//   - openingMortality: number | null (optional, 0..10000000)
+//   - openingAsOfDate: string | null (optional, '' or YYYY-MM-DD, <= 20 chars)
 //   - createdAt: string (required, immutable, ISO 8601 timestamp string, <= 64 chars)
 //   - updatedAt: string (required, ISO 8601 timestamp string, <= 64 chars)
 //
@@ -317,6 +320,9 @@ service cloud.firestore {
           'status',
           'bagWeightKg',
           'notes',
+          'openingFeedBags',
+          'openingMortality',
+          'openingAsOfDate',
           'createdAt',
           'updatedAt'
         ]) &&
@@ -334,6 +340,9 @@ service cloud.firestore {
         data.status in ['planned', 'active', 'closed', 'completed'] &&
         isPositiveNumber(data.bagWeightKg, 500) &&
         isValidOptionalString(data, 'notes', 0, 2000) &&
+        (!('openingFeedBags' in data) || data.openingFeedBags == null || isNonNegativeNumber(data.openingFeedBags, 10000000)) &&
+        (!('openingMortality' in data) || data.openingMortality == null || isNonNegativeNumber(data.openingMortality, 10000000)) &&
+        (!('openingAsOfDate' in data) || data.openingAsOfDate == null || (data.openingAsOfDate is string && data.openingAsOfDate.size() <= 20 && (data.openingAsOfDate == '' || isValidIsoDate(data.openingAsOfDate)))) &&
         isValidIsoTimestamp(data.createdAt) &&
         isValidIsoTimestamp(data.updatedAt);
     }

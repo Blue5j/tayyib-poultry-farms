@@ -245,12 +245,41 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
             </tr>
           </thead>
           <tbody>
-            {computedLogs.length === 0 ? (
-              <tr>
-                <td colSpan={12} style={{ textAlign: 'center', padding: 24, color: 'var(--ink-muted)' }}>
-                  {t('noLogsYet')}
+            {((selectedFlock.openingFeedBags ?? 0) > 0 || (selectedFlock.openingMortality ?? 0) > 0) && (
+              <tr style={{ backgroundColor: 'var(--amber-bg)' }}>
+                <td className="sticky-col mono" style={{ fontWeight: 700, whiteSpace: 'nowrap', backgroundColor: 'var(--amber-bg)' }}>
+                  {selectedFlock.openingAsOfDate || selectedFlock.placementDate}
                 </td>
+                <td className="num-cell">—</td>
+                <td className="num-cell">—</td>
+                <td className="num-cell">—</td>
+                <td className="num-cell">—</td>
+                <td className="num-cell" style={{ fontWeight: 700, color: 'var(--amber-deep)' }}>
+                  {formatFeed(
+                    selectedFlock.openingFeedBags ?? 0,
+                    Math.round((selectedFlock.openingFeedBags ?? 0) * bagWeightKg * 100) / 100
+                  )}
+                </td>
+                <td className="num-cell">—</td>
+                <td className="num-cell">—</td>
+                <td className="num-cell">—</td>
+                <td className="num-cell" style={{ fontWeight: 700, color: 'var(--crimson)' }}>
+                  {selectedFlock.openingMortality ?? 0}
+                </td>
+                <td>
+                  <span className="badge badge-warn">{t('openingBalanceRow')}</span>
+                </td>
+                <td className="no-print">—</td>
               </tr>
+            )}
+            {computedLogs.length === 0 ? (
+              (selectedFlock.openingFeedBags ?? 0) === 0 && (selectedFlock.openingMortality ?? 0) === 0 ? (
+                <tr>
+                  <td colSpan={12} style={{ textAlign: 'center', padding: 24, color: 'var(--ink-muted)' }}>
+                    {t('noLogsYet')}
+                  </td>
+                </tr>
+              ) : null
             ) : (
               computedLogs.map((row) => (
                 <tr key={row.id} className={row.entryStatus === 'queued' ? 'row-queued' : ''}>

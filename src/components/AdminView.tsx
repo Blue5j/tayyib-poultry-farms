@@ -173,6 +173,10 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
   const [nfBreed, setNfBreed] = useState('Ross 308');
   const [nfSupplier, setNfSupplier] = useState('Sabirs Hatchery');
   const [nfSupervisor, setNfSupervisor] = useState('Ashraf');
+  const [showLumpSum, setShowLumpSum] = useState(false);
+  const [nfOpeningFeed, setNfOpeningFeed] = useState('');
+  const [nfOpeningMort, setNfOpeningMort] = useState('');
+  const [nfOpeningAsOfDate, setNfOpeningAsOfDate] = useState('');
   const [nfError, setNfError] = useState('');
   const [overlapFlock, setOverlapFlock] = useState<Flock | null>(null);
 
@@ -263,6 +267,16 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
       setNfError('Flock number and positive initial bird count are required.');
       return;
     }
+    const openingFeedNum = nfOpeningFeed.trim() === '' ? 0 : Number(nfOpeningFeed);
+    const openingMortNum = nfOpeningMort.trim() === '' ? 0 : Number(nfOpeningMort);
+    if (!Number.isFinite(openingFeedNum) || openingFeedNum < 0) {
+      setNfError('Previous feed bags must be 0 or greater.');
+      return;
+    }
+    if (!Number.isFinite(openingMortNum) || openingMortNum < 0) {
+      setNfError('Previous mortality must be 0 or greater.');
+      return;
+    }
     const res = await createFlock({
       flockNumber: nfNumber.trim(),
       shedId: nfShedId,
@@ -271,6 +285,9 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
       breed: nfBreed,
       docSupplier: nfSupplier,
       supervisorName: nfSupervisor,
+      openingFeedBags: openingFeedNum > 0 ? openingFeedNum : undefined,
+      openingMortality: openingMortNum > 0 ? Math.round(openingMortNum) : undefined,
+      openingAsOfDate: nfOpeningAsOfDate.trim() || undefined,
       forceOverlap,
     });
     if (!res.ok) {
@@ -283,6 +300,10 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
     setOverlapFlock(null);
     setShowNewFlockModal(false);
     setNfNumber('');
+    setShowLumpSum(false);
+    setNfOpeningFeed('');
+    setNfOpeningMort('');
+    setNfOpeningAsOfDate('');
   };
 
   const handleConfirmLifecycle = async (e: React.FormEvent) => {
@@ -1254,6 +1275,99 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
                   value={nfSupervisor}
                   onChange={(e) => setNfSupervisor(e.target.value)}
                 />
+              </div>
+
+              {/* Tucked Optional Lump Sum Section for Mid-Cycle Flocks */}
+              <div
+                style={{
+                  borderRadius: 16,
+                  backgroundColor: 'var(--bg-canvas)',
+                  border: '1px solid var(--border-subtle)',
+                  overflow: 'hidden',
+                  marginTop: 4,
+                }}
+              >
+                <button
+                  type="button"
+                  className="accordion-trigger"
+                  style={{ padding: '12px 14px' }}
+                  onClick={() => setShowLumpSum((v) => !v)}
+                  aria-expanded={showLumpSum}
+                >
+                  <span style={{ fontWeight: 700, fontSize: 13, color: 'var(--forest)' }}>
+                    {t('lumpSumToggle')}
+                  </span>
+                  <ChevronDown
+                    size={16}
+                    className={`accordion-chevron ${showLumpSum ? 'accordion-chevron-open' : ''}`}
+                  />
+                </button>
+
+                {showLumpSum && (
+                  <div style={{ padding: '0 14px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
+                      {t('lumpSumHint')}
+                    </div>
+
+                    <div className="field-grid">
+                      <div className="field">
+                        <label className="field-label" htmlFor="nf-opening-feed">
+                          {t('openingFeedBagsLabel')}
+                        </label>
+                        <input
+                          id="nf-opening-feed"
+                          type="number"
+                          step="any"
+                          min={0}
+                          className="field-input field-input-num"
+                          value={nfOpeningFeed}
+                          onChange={(e) => setNfOpeningFeed(e.target.value)}
+                          placeholder="0"
+                        />
+                        <span className="mono" style={{ fontSize: 11, color: 'var(--amber-deep)' }}>
+                          = {Math.round((Number(nfOpeningFeed) || 0) * settings.feedBagWeightKg).toLocaleString()} {t('kgShort')}
+                        </span>
+                      </div>
+
+                      <div className="field">
+                        <label className="field-label" htmlFor="nf-opening-mort">
+                          {t('openingMortalityLabel')}
+                        </label>
+                        <input
+                          id="nf-opening-mort"
+                          type="number"
+                          step="1"
+                          min={0}
+                          className="field-input field-input-num"
+                          value={nfOpeningMort}
+                          onChange={(e) => setNfOpeningMort(e.target.value)}
+                          placeholder="0"
+                        />
+                        <span className="mono" style={{ fontSize: 11, color: 'var(--crimson-deep)' }}>
+                          {t('remainingBirds')}:{' '}
+                          {Math.max(0, (Number(nfBirds) || 0) - (Number(nfOpeningMort) || 0)).toLocaleString()} {t('birdsShort')}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="field">
+                      <label className="field-label" htmlFor="nf-opening-asof">
+                        {t('openingAsOfDateLabel')}
+                      </label>
+                      <input
+                        id="nf-opening-asof"
+                        type="date"
+                        className="field-input mono"
+                        value={nfOpeningAsOfDate}
+                        min={nfPlacementDate}
+                        onChange={(e) => setNfOpeningAsOfDate(e.target.value)}
+                      />
+                      <span style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
+                        {t('openingAsOfDateHint')}
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {nfError && (

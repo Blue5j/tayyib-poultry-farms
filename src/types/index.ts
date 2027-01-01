@@ -47,6 +47,9 @@ export interface Flock {
   supervisorName: string;
   status: FlockStatus;
   bagWeightKg: number;
+  openingFeedBags?: number;
+  openingMortality?: number;
+  openingAsOfDate?: string; // YYYY-MM-DD up to which the lump sum covers
   notes?: string;
   createdAt: string;
   updatedAt: string;

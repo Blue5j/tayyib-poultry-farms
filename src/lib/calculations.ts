@@ -126,15 +126,18 @@ export function validateDailyLogInput(
   const nightMort = input.nightMortality ?? 0;
   const totalDayMort = dayMort + nightMort;
 
-  // Compute cumulative mortality before this date
-  const priorMortality = existingLogs
-    .filter(
-      (l) =>
-        l.flockId === flock.id &&
-        l.entryStatus !== 'rejected' &&
-        l.date < input.date
-    )
-    .reduce((sum, l) => sum + (l.dayMortality ?? 0) + (l.nightMortality ?? 0), 0);
+  // Compute cumulative mortality before this date (including any opening lump-sum mortality)
+  const openingMort = Math.max(0, flock.openingMortality ?? 0);
+  const priorMortality =
+    openingMort +
+    existingLogs
+      .filter(
+        (l) =>
+          l.flockId === flock.id &&
+          l.entryStatus !== 'rejected' &&
+          l.date < input.date
+      )
+      .reduce((sum, l) => sum + (l.dayMortality ?? 0) + (l.nightMortality ?? 0), 0);
 
   const openingBirds = flock.initialBirdCount - priorMortality;
 
@@ -185,8 +188,8 @@ export function computeFlockLogs(
     })
     .sort((a, b) => a.date.localeCompare(b.date));
 
-  let runningFeedBags = 0;
-  let runningMortality = 0;
+  let runningFeedBags = roundTo(Math.max(0, flock.openingFeedBags ?? 0), 3);
+  let runningMortality = Math.max(0, Math.floor(flock.openingMortality ?? 0));
 
   return filtered.map((log) => {
     const warnings: string[] = [];
@@ -273,7 +276,13 @@ export function detectMissingDates(
       ? flock.closureDate
       : todayIso;
 
-  const startMs = parseIsoDateUtc(flock.placementDate);
+  const startDate =
+    flock.openingAsOfDate &&
+    parseIsoDateUtc(flock.openingAsOfDate) >= parseIsoDateUtc(flock.placementDate)
+      ? addDaysIso(flock.openingAsOfDate, 1)
+      : flock.placementDate;
+
+  const startMs = parseIsoDateUtc(startDate);
   const endMs = parseIsoDateUtc(endDate);
   if (endMs < startMs) return [];
 
@@ -324,6 +333,27 @@ export function computeFlockSummary(
   );
 
   const latest = computed[computed.length - 1] ?? null;
+  const bagWeightKg = options.bagWeightKg ?? flock.bagWeightKg ?? 50;
+  const openingFeedBags = roundTo(Math.max(0, flock.openingFeedBags ?? 0), 3);
+  const openingFeedKg = roundTo(openingFeedBags * bagWeightKg, 2);
+  const openingMortality = Math.max(0, Math.floor(flock.openingMortality ?? 0));
+
+  const cumulativeFeedBags = latest ? latest.cumulativeFeedBags : openingFeedBags;
+  const cumulativeFeedKg = latest ? latest.cumulativeFeedKg : openingFeedKg;
+  const cumulativeMortality = latest ? latest.cumulativeMortality : openingMortality;
+  const remainingBirds = latest
+    ? latest.remainingBirds
+    : flock.initialBirdCount - openingMortality;
+  const cumulativeMortalityPct = latest
+    ? latest.cumulativeMortalityPct
+    : flock.initialBirdCount > 0
+    ? roundTo((openingMortality / flock.initialBirdCount) * 100, 3)
+    : 0;
+  const feedPerBirdKg = latest
+    ? latest.feedPerBirdKg
+    : flock.initialBirdCount > 0
+    ? roundTo(openingFeedKg / flock.initialBirdCount, 4)
+    : 0;
 
   return {
     flock,
@@ -333,12 +363,12 @@ export function computeFlockSummary(
     currentAgeDay: expectedDays,
     latestLogDate: latest ? latest.date : null,
     latestLoggedAgeDay: latest ? latest.flockAgeDay : 0,
-    cumulativeFeedBags: latest ? latest.cumulativeFeedBags : 0,
-    cumulativeFeedKg: latest ? latest.cumulativeFeedKg : 0,
-    feedPerBirdKg: latest ? latest.feedPerBirdKg : 0,
-    cumulativeMortality: latest ? latest.cumulativeMortality : 0,
-    cumulativeMortalityPct: latest ? latest.cumulativeMortalityPct : 0,
-    remainingBirds: latest ? latest.remainingBirds : flock.initialBirdCount,
+    cumulativeFeedBags,
+    cumulativeFeedKg,
+    feedPerBirdKg,
+    cumulativeMortality,
+    cumulativeMortalityPct,
+    remainingBirds,
     missingDates,
   };
 }

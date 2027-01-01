@@ -239,6 +239,15 @@ export const TRANSLATIONS = {
     confirmDeleteFlockPrompt: 'Are you sure you want to permanently delete this flock and all of its associated daily logs? This cannot be undone.',
     deleteFlockReasonPlaceholder: 'e.g. Created by mistake or test batch',
     flockDeletedSuccess: 'Flock and its associated daily logs were deleted.',
+
+    // Optional Opening Lump Sum (Mid-Cycle Onboarding)
+    lumpSumToggle: 'Prior Missed Logs (Optional Lump Sum)',
+    lumpSumHint: 'Starting mid-cycle? Enter total feed & mortality already consumed before digital logging began.',
+    openingFeedBagsLabel: 'Previous Feed Consumed (Bags)',
+    openingMortalityLabel: 'Previous Mortality (Birds)',
+    openingAsOfDateLabel: 'Covered Up To Date (Optional)',
+    openingAsOfDateHint: 'Dates on or before this date will not be flagged as missing logs.',
+    openingBalanceRow: 'Opening Lump Sum (Prior to Digital Logs)',
   },
   ur: {
     farmTitle: 'طیب پولٹری فارمز',
@@ -478,6 +487,15 @@ export const TRANSLATIONS = {
     confirmDeleteFlockPrompt: 'کیا آپ واقعی یہ فلاک اور اس کے تمام روزانہ لاگز مستقل طور پر حذف کرنا چاہتے ہیں؟ یہ عمل واپس نہیں ہو سکتا۔',
     deleteFlockReasonPlaceholder: 'مثلاً غلطی سے بنایا گیا یا ٹیسٹ فلاک',
     flockDeletedSuccess: 'فلاک اور اس کے تمام روزانہ لاگز حذف کر دیے گئے۔',
+
+    // Optional Opening Lump Sum (Mid-Cycle Onboarding)
+    lumpSumToggle: 'پچھلے غائب لاگز (اختیاری مجموعی اندراج)',
+    lumpSumHint: 'فلاک پہلے سے چل رہا ہے؟ ڈیجیٹل لاگنگ شروع کرنے سے پہلے کی کل فیڈ اور اموات یہاں درج کریں۔',
+    openingFeedBagsLabel: 'پچھلی کل فیڈ (بوریاں)',
+    openingMortalityLabel: 'پچھلی کل اموات (پرندے)',
+    openingAsOfDateLabel: 'کس تاریخ تک شامل ہے (اختیاری)',
+    openingAsOfDateHint: 'اس تاریخ یا اس سے پہلے کے دن غائب لاگز میں شمار نہیں ہوں گے۔',
+    openingBalanceRow: 'ابتدائی مجموعی اندراج (ڈیجیٹل لاگز سے پہلے)',
   },
 } as const;
 
