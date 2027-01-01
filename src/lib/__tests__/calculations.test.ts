@@ -9,7 +9,8 @@ import {
   detectMissingDates,
   validateDailyLogInput,
 } from '../calculations';
-import { buildSampleData } from '../sampleData';
+import { buildSampleData, DEFAULT_SETTINGS } from '../sampleData';
+import { buildSingleLogExportData } from '../exports';
 
 function makeFlock(overrides: Partial<Flock> = {}): Flock {
   return {
@@ -297,5 +298,29 @@ describe('SRS Section 19 — Feed & Register Calculations', () => {
     ];
     const missing = detectMissingDates(flock, logs, '2026-03-04');
     expect(missing).toEqual(['2026-03-02', '2026-03-04']);
+  });
+
+  it('Per-Log Export Test: buildSingleLogExportData exports ANY historical (non-latest) log accurately', () => {
+    const todayIso = '2026-03-20';
+    const sample = buildSampleData(todayIso);
+    const flock = sample.flocks.find((f) => f.id === 'flk-2026-04')!;
+    const computed = computeFlockLogs(flock, sample.logs);
+    // Pick Day 2 (historical, non-latest log)
+    const day2 = computed[1];
+    expect(day2.flockAgeDay).toBe(2);
+
+    const exported = buildSingleLogExportData(flock, day2, DEFAULT_SETTINGS, 'en');
+    expect(exported.title).toContain(flock.flockNumber);
+    expect(exported.title).toContain(day2.date);
+    expect(exported.headers.length).toBeGreaterThanOrEqual(8);
+    expect(exported.rows).toHaveLength(1);
+    const row = exported.rows[0];
+    expect(row).toContain(day2.date);
+    expect(row).toContain(day2.flockAgeDay);
+    expect(row).toContain(day2.dailyFeedBags); // 4
+    expect(row).toContain(day2.cumulativeFeedBags); // 7
+    expect(row).toContain(day2.cumulativeFeedKg); // 350
+    expect(row).toContain(day2.dailyMortality24h); // 12
+    expect(row).toContain(day2.cumulativeMortality); // 26
   });
 });

@@ -32,9 +32,11 @@ export const AuthGate: React.FC = () => {
     t,
     signInWithGoogle,
     signInDemoUser,
+    updateDisplayName,
     updateFirebaseConfig,
   } = useFarmStore();
 
+  const [preferredName, setPreferredName] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [showConfigForm, setShowConfigForm] = useState(false);
@@ -52,6 +54,9 @@ export const AuthGate: React.FC = () => {
     setLoading(true);
     try {
       await signInWithGoogle();
+      if (preferredName.trim()) {
+        await updateDisplayName(preferredName.trim());
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Google Sign-In failed.');
     } finally {
@@ -80,152 +85,174 @@ export const AuthGate: React.FC = () => {
   return (
     <div className="auth-page">
       <div className="auth-card">
-        <div className="auth-card-head">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-            <div className="brand-stamp" aria-hidden="true">
-              TPF
-            </div>
-            <button type="button" className="hdr-pill" onClick={toggleLanguage}>
-              <Globe size={14} />
-              <span>{t('languageToggle')}</span>
-            </button>
-          </div>
-          <h1 style={{ margin: '0 0 4px', fontSize: 22, fontWeight: 600, color: 'var(--ink)' }}>
-            {t('farmTitle')}
-          </h1>
-          <div style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>
-            {t('farmFullLocation')} · {t('appSubtitle')}
-          </div>
-        </div>
-
-        <div className="auth-card-body">
-          <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-secondary)' }}>
-            {t('signInSubtitle')}
-          </p>
-
-          {error && (
-            <div className="notice-box notice-mort" style={{ marginBottom: 0 }}>
-              <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <button
-            type="button"
-            className="google-signin-btn"
-            onClick={handleGoogleSignIn}
-            disabled={loading || !isFirebaseLive}
-          >
-            <GoogleMark />
-            <span>{loading ? '...' : t('signInWithGoogle')}</span>
-          </button>
-
-          {!isFirebaseLive && (
-            <>
-              <div className="auth-divider">
-                <span>{language === 'ur' ? 'لوکل ڈیمو' : 'Local ledger mode'}</span>
+        <div className="auth-card-inner">
+          <div className="auth-card-head">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+              <div className="m3-rail-brand" style={{ marginBottom: 0 }} aria-hidden="true">
+                TPF
               </div>
+              <button type="button" className="hdr-pill" onClick={toggleLanguage}>
+                <Globe size={14} />
+                <span>{t('languageToggle')}</span>
+              </button>
+            </div>
+            <h1 style={{ margin: '0 0 4px', fontSize: 22, fontWeight: 700, color: 'var(--md-sys-color-on-surface)' }}>
+              {t('farmTitle')}
+            </h1>
+            <div style={{ fontSize: 13, color: 'var(--md-sys-color-on-surface-variant)' }}>
+              {t('farmFullLocation')} · {t('appSubtitle')}
+            </div>
+          </div>
 
-              <div className="notice-box notice-warn" style={{ marginBottom: 0 }}>
+          <div className="auth-card-body">
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--md-sys-color-on-surface-variant)' }}>
+              {t('signInSubtitle')}
+            </p>
+
+            {/* Optional preferred display name on sign-up / sign-in */}
+            <div className="field">
+              <label className="field-label" htmlFor="auth-preferred-name">
+                {t('optionalNameOnSignUp')}
+              </label>
+              <input
+                id="auth-preferred-name"
+                type="text"
+                className="field-input"
+                value={preferredName}
+                onChange={(e) => setPreferredName(e.target.value)}
+                placeholder={t('displayNamePlaceholder')}
+                maxLength={60}
+              />
+              <span style={{ fontSize: 11, color: 'var(--md-sys-color-on-surface-variant)' }}>
+                {language === 'ur'
+                  ? 'گوگل سے سائن ان کرنے پر آپ کا نام خودکار محفوظ ہو جاتا ہے، جسے آپ کسی بھی وقت تبدیل کر سکتے ہیں۔'
+                  : 'Google Sign-In auto-fills your Google name; you can edit it anytime from the top bar.'}
+              </span>
+            </div>
+
+            {error && (
+              <div className="notice-box notice-mort" style={{ marginBottom: 0 }}>
                 <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
-                <div>
-                  <div style={{ fontWeight: 600 }}>{t('demoModeNotice')}</div>
-                  <div style={{ fontSize: 12, marginTop: 2 }}>
-                    {language === 'ur'
-                      ? 'آپ فوری طور پر لوکل رجسٹر موڈ میں کام کر سکتے ہیں یا نیچے فائر بیس ویب کنفیگ درج کر سکتے ہیں۔'
-                      : 'Sign in with a local profile below, or configure Firebase Web App settings to enable cloud sync.'}
+                <span>{error}</span>
+              </div>
+            )}
+
+            <button
+              type="button"
+              className="google-signin-btn"
+              onClick={handleGoogleSignIn}
+              disabled={loading || !isFirebaseLive}
+            >
+              <GoogleMark />
+              <span>{loading ? '...' : t('signInWithGoogle')}</span>
+            </button>
+
+            {!isFirebaseLive && (
+              <>
+                <div className="auth-divider">
+                  <span>{language === 'ur' ? 'لوکل موڈ' : 'Local ledger mode'}</span>
+                </div>
+
+                <div className="notice-box notice-warn" style={{ marginBottom: 0 }}>
+                  <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+                  <div>
+                    <div style={{ fontWeight: 700 }}>{t('demoModeNotice')}</div>
+                    <div style={{ fontSize: 12, marginTop: 2 }}>
+                      {language === 'ur'
+                        ? 'آپ فوری طور پر لوکل رجسٹر موڈ میں کام کر سکتے ہیں یا نیچے فائر بیس ویب کنفیگ درج کر سکتے ہیں۔'
+                        : 'Sign in with a local profile below, or configure Firebase Web App settings to enable cloud sync.'}
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <button
-                type="button"
-                className="btn btn-primary btn-pill"
-                onClick={() => signInDemoUser('supervisor')}
-                style={{ width: '100%' }}
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => signInDemoUser('supervisor', preferredName.trim() || undefined)}
+                  style={{ width: '100%' }}
+                >
+                  <UserCheck size={17} />
+                  <span>{t('continueDemoSupervisor')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="btn btn-tonal"
+                  onClick={() => signInDemoUser('new-employee', preferredName.trim() || undefined)}
+                  style={{ width: '100%' }}
+                >
+                  <UserPlus size={17} />
+                  <span>{t('continueDemoNewUser')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setShowConfigForm((v) => !v)}
+                  style={{ width: '100%' }}
+                >
+                  <Settings size={14} />
+                  <span>{t('configureFirebase')}</span>
+                </button>
+              </>
+            )}
+
+            {showConfigForm && (
+              <form
+                onSubmit={handleSaveConfig}
+                style={{
+                  borderRadius: 'var(--md-shape-lg)',
+                  padding: 16,
+                  backgroundColor: 'var(--md-sys-color-surface-container)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10,
+                }}
               >
-                <UserCheck size={17} />
-                <span>{t('continueDemoSupervisor')}</span>
-              </button>
-
-              <button
-                type="button"
-                className="btn btn-pill"
-                onClick={() => signInDemoUser('new-employee')}
-                style={{ width: '100%' }}
-              >
-                <UserPlus size={17} />
-                <span>{t('continueDemoNewUser')}</span>
-              </button>
-
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => setShowConfigForm((v) => !v)}
-                style={{ width: '100%', borderStyle: 'dashed', color: 'var(--ink-secondary)' }}
-              >
-                <Settings size={14} />
-                <span>{t('configureFirebase')}</span>
-              </button>
-            </>
-          )}
-
-          {showConfigForm && (
-            <form
-              onSubmit={handleSaveConfig}
-              style={{
-                border: '1px solid var(--border)',
-                borderRadius: 'var(--radius-card)',
-                padding: 14,
-                backgroundColor: 'var(--bg-canvas)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 10,
-              }}
-            >
-              <div className="field">
-                <label className="field-label">apiKey *</label>
-                <input
-                  className="field-input mono"
-                  value={cfg.apiKey}
-                  onChange={(e) => setCfg({ ...cfg, apiKey: e.target.value })}
-                  placeholder="AIzaSy..."
-                  required
-                />
-              </div>
-              <div className="field">
-                <label className="field-label">projectId *</label>
-                <input
-                  className="field-input mono"
-                  value={cfg.projectId}
-                  onChange={(e) => setCfg({ ...cfg, projectId: e.target.value })}
-                  placeholder="tayyib-poultry-farms"
-                  required
-                />
-              </div>
-              <div className="field">
-                <label className="field-label">authDomain</label>
-                <input
-                  className="field-input mono"
-                  value={cfg.authDomain}
-                  onChange={(e) => setCfg({ ...cfg, authDomain: e.target.value })}
-                  placeholder="project.firebaseapp.com"
-                />
-              </div>
-              <div className="field">
-                <label className="field-label">appId</label>
-                <input
-                  className="field-input mono"
-                  value={cfg.appId}
-                  onChange={(e) => setCfg({ ...cfg, appId: e.target.value })}
-                  placeholder="1:...:web:..."
-                />
-              </div>
-              <button type="submit" className="btn btn-sm btn-primary btn-pill">
-                {t('saveFirebaseConfig')}
-              </button>
-            </form>
-          )}
+                <div className="field">
+                  <label className="field-label">apiKey *</label>
+                  <input
+                    className="field-input mono"
+                    value={cfg.apiKey}
+                    onChange={(e) => setCfg({ ...cfg, apiKey: e.target.value })}
+                    placeholder="AIzaSy..."
+                    required
+                  />
+                </div>
+                <div className="field">
+                  <label className="field-label">projectId *</label>
+                  <input
+                    className="field-input mono"
+                    value={cfg.projectId}
+                    onChange={(e) => setCfg({ ...cfg, projectId: e.target.value })}
+                    placeholder="tayyib-poultry-farms"
+                    required
+                  />
+                </div>
+                <div className="field">
+                  <label className="field-label">authDomain</label>
+                  <input
+                    className="field-input mono"
+                    value={cfg.authDomain}
+                    onChange={(e) => setCfg({ ...cfg, authDomain: e.target.value })}
+                    placeholder="project.firebaseapp.com"
+                  />
+                </div>
+                <div className="field">
+                  <label className="field-label">appId</label>
+                  <input
+                    className="field-input mono"
+                    value={cfg.appId}
+                    onChange={(e) => setCfg({ ...cfg, appId: e.target.value })}
+                    placeholder="1:...:web:..."
+                  />
+                </div>
+                <button type="submit" className="btn btn-sm btn-primary">
+                  {t('saveFirebaseConfig')}
+                </button>
+              </form>
+            )}
+          </div>
         </div>
       </div>
     </div>

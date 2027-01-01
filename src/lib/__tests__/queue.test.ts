@@ -333,4 +333,60 @@ describe('SRS Section 19 — Clean Start, Session Persistence, Queue, Permit, Ad
       nightFeedBags: 2,
     });
   });
+
+  it('Editable Display Name Test: updateDisplayName persists across remount and stamps newly submitted logs', async () => {
+    const wrapper: React.FC<{ children: React.ReactNode }> = ({ children }) =>
+      React.createElement(StoreProvider, null, children);
+
+    const firstMount = renderHook(() => useFarmStore(), { wrapper });
+
+    // Sign in with optional custom name
+    act(() => {
+      firstMount.result.current.signInDemoUser('supervisor', 'Muhammad Numan');
+    });
+    expect(firstMount.result.current.currentUser?.displayName).toBe('Muhammad Numan');
+
+    // Update display name anytime
+    await act(async () => {
+      await firstMount.result.current.updateDisplayName('Numan Ahsan');
+    });
+    expect(firstMount.result.current.currentUser?.displayName).toBe('Numan Ahsan');
+
+    // Remount -> updated display name persists
+    firstMount.unmount();
+    const secondMount = renderHook(() => useFarmStore(), { wrapper });
+    expect(secondMount.result.current.currentUser?.displayName).toBe('Numan Ahsan');
+
+    // Create flock & submit log -> submittedByName uses updated display name
+    let flockId = '';
+    await act(async () => {
+      const f = await secondMount.result.current.createFlock({
+        flockNumber: 'FLK-NAME-01',
+        shedId: 'shed-1',
+        placementDate: '2027-01-01',
+        initialBirdCount: 5000,
+        breed: 'Ross 308',
+        docSupplier: 'Sabirs',
+        supervisorName: 'Numan Ahsan',
+      });
+      flockId = f.flock!.id;
+    });
+
+    let logRes: Awaited<ReturnType<typeof secondMount.result.current.submitDailyLog>>;
+    await act(async () => {
+      logRes = await secondMount.result.current.submitDailyLog({
+        flockId,
+        date: '2027-01-01',
+        dayFeedBags: 2,
+        nightFeedBags: 2,
+        dayMortality: 1,
+        nightMortality: 1,
+        remarks: 'Stamped with custom name',
+        healthTags: ['normal'],
+      });
+    });
+
+    expect(logRes!.ok).toBe(true);
+    expect(logRes!.log?.submittedByName).toBe('Numan Ahsan');
+  });
 });

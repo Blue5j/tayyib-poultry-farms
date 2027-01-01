@@ -23,25 +23,41 @@ export interface DashboardViewProps {
 type DateRangeMode = 'all' | '7' | '14' | 'custom';
 
 const FONT_MONO = "'Roboto Mono', monospace";
+const FONT_DISPLAY = "'Roboto Flex', 'Plus Jakarta Sans', system-ui, sans-serif";
+const SPRING_SPATIAL = 'var(--md-spring-spatial-fast, 260ms cubic-bezier(0.34, 1.45, 0.64, 1))';
+const SPRING_EFFECTS = 'var(--md-spring-effects-fast, 150ms cubic-bezier(0.2, 0, 0, 1))';
 
 const TAG_STYLES: Record<HealthTag, { color: string; bg: string }> = {
-  normal: { color: '#5F6368', bg: '#F1F3F4' },
-  illness: { color: '#C5221F', bg: '#FCE8E6' },
-  medicine: { color: '#1A73E8', bg: '#E8F0FE' },
-  vaccine: { color: '#137333', bg: '#E6F4EA' },
-  weather: { color: '#B06000', bg: '#FEF7E0' },
+  normal: {
+    color: 'var(--md-sys-color-on-surface-variant, #414944)',
+    bg: 'var(--md-sys-color-surface-container-high, #E2EAE4)',
+  },
+  illness: {
+    color: 'var(--md-sys-color-on-error-container, #410002)',
+    bg: 'var(--md-sys-color-error-container, #FFDAD6)',
+  },
+  medicine: {
+    color: 'var(--md-sys-color-on-tertiary-container, #001F2A)',
+    bg: 'var(--md-sys-color-tertiary-container, #BEE9FD)',
+  },
+  vaccine: {
+    color: 'var(--md-sys-color-on-primary-container, #002116)',
+    bg: 'var(--md-sys-color-primary-container, #A7F3D0)',
+  },
+  weather: {
+    color: 'var(--md-sys-color-on-warning-container, #2D1600)',
+    bg: 'var(--md-sys-color-warning-container, #FFDCBE)',
+  },
 };
 
-const cardStyle: React.CSSProperties = {
-  backgroundColor: '#FFFFFF',
-  border: '1px solid #DADCE0',
-  borderRadius: 12,
-  boxShadow: '0 1px 2px rgba(60, 64, 67, 0.08)',
+const tonalCardStyle: React.CSSProperties = {
+  backgroundColor: 'var(--md-sys-color-surface-container-low, #F0F5F1)',
+  border: 'none',
+  borderRadius: 24,
 };
 
 const cardHeaderStyle: React.CSSProperties = {
-  padding: '14px 20px',
-  borderBottom: '1px solid #E8EAED',
+  padding: '18px 22px 12px',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
@@ -50,9 +66,10 @@ const cardHeaderStyle: React.CSSProperties = {
 };
 
 const cardTitleStyle: React.CSSProperties = {
-  fontSize: 15,
+  fontFamily: FONT_DISPLAY,
+  fontSize: 16,
   fontWeight: 600,
-  color: '#202124',
+  color: 'var(--md-sys-color-on-surface, #181D1A)',
   margin: 0,
 };
 
@@ -62,14 +79,13 @@ const monoStyle: React.CSSProperties = {
 };
 
 const tooltipContainerStyle: React.CSSProperties = {
-  backgroundColor: '#FFFFFF',
-  border: '1px solid #DADCE0',
-  borderRadius: 8,
-  boxShadow: '0 4px 12px rgba(60, 64, 67, 0.15)',
-  padding: '10px 12px',
+  backgroundColor: 'var(--md-sys-color-surface-container-lowest, #FFFFFF)',
+  borderRadius: 16,
+  boxShadow: '0 6px 20px rgba(13, 40, 30, 0.14)',
+  padding: '12px 14px',
   fontSize: 12,
-  color: '#202124',
-  minWidth: 205,
+  color: 'var(--md-sys-color-on-surface, #181D1A)',
+  minWidth: 210,
 };
 
 interface FeedTooltipProps {
@@ -95,32 +111,41 @@ const FeedTooltip: React.FC<FeedTooltipProps> = ({
     <div style={tooltipContainerStyle}>
       <div
         style={{
-          fontWeight: 600,
-          borderBottom: '1px solid #E8EAED',
+          fontWeight: 700,
           paddingBottom: 6,
           marginBottom: 8,
           display: 'flex',
           justifyContent: 'space-between',
           gap: 12,
-          color: '#202124',
+          color: 'var(--md-sys-color-on-surface, #181D1A)',
           ...monoStyle,
         }}
       >
         <span>
           {dayLabel} {row.flockAgeDay}
         </span>
-        <span style={{ color: '#5F6368', fontWeight: 500 }}>{row.date}</span>
+        <span style={{ color: 'var(--md-sys-color-on-surface-variant, #414944)', fontWeight: 500 }}>
+          {row.date}
+        </span>
       </div>
       <div style={{ display: 'grid', gap: 6 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-          <span style={{ color: '#137333', fontWeight: 500 }}>
+          <span style={{ color: 'var(--md-sys-color-primary, #0D6E52)', fontWeight: 600 }}>
             {lang === 'ur' ? '24 گھنٹے فیڈ' : '24h feed'}
           </span>
-          <span style={{ ...monoStyle, fontWeight: 600, color: '#137333' }}>
+          <span style={{ ...monoStyle, fontWeight: 700, color: 'var(--md-sys-color-primary, #0D6E52)' }}>
             {row.dailyFeedBags} {bagsShort} ({row.dailyFeedKg.toLocaleString()} {kgShort})
           </span>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 11, color: '#5F6368' }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            gap: 12,
+            fontSize: 11,
+            color: 'var(--md-sys-color-on-surface-variant, #414944)',
+          }}
+        >
           <span>{lang === 'ur' ? 'دن / رات' : 'Day / Night'}</span>
           <span style={monoStyle}>
             {row.dayFeedBags} + {row.nightFeedBags} {bagsShort}
@@ -131,14 +156,23 @@ const FeedTooltip: React.FC<FeedTooltipProps> = ({
             display: 'flex',
             justifyContent: 'space-between',
             gap: 12,
-            borderTop: '1px solid #E8EAED',
             paddingTop: 6,
+            marginTop: 2,
+            backgroundColor: 'var(--md-sys-color-surface-container-low, #F0F5F1)',
+            padding: '6px 8px',
+            borderRadius: 10,
           }}
         >
-          <span style={{ color: '#084C38', fontWeight: 600 }}>
+          <span style={{ color: 'var(--md-sys-color-on-primary-container, #002116)', fontWeight: 600 }}>
             {lang === 'ur' ? 'مجموعی فیڈ' : 'Cumulative feed'}
           </span>
-          <span style={{ ...monoStyle, fontWeight: 600, color: '#084C38' }}>
+          <span
+            style={{
+              ...monoStyle,
+              fontWeight: 700,
+              color: 'var(--md-sys-color-on-primary-container, #002116)',
+            }}
+          >
             {row.cumulativeFeedBags} {bagsShort} ({row.cumulativeFeedKg.toLocaleString()} {kgShort})
           </span>
         </div>
@@ -168,32 +202,41 @@ const MortalityTooltip: React.FC<MortalityTooltipProps> = ({
     <div style={tooltipContainerStyle}>
       <div
         style={{
-          fontWeight: 600,
-          borderBottom: '1px solid #E8EAED',
+          fontWeight: 700,
           paddingBottom: 6,
           marginBottom: 8,
           display: 'flex',
           justifyContent: 'space-between',
           gap: 12,
-          color: '#202124',
+          color: 'var(--md-sys-color-on-surface, #181D1A)',
           ...monoStyle,
         }}
       >
         <span>
           {dayLabel} {row.flockAgeDay}
         </span>
-        <span style={{ color: '#5F6368', fontWeight: 500 }}>{row.date}</span>
+        <span style={{ color: 'var(--md-sys-color-on-surface-variant, #414944)', fontWeight: 500 }}>
+          {row.date}
+        </span>
       </div>
       <div style={{ display: 'grid', gap: 6 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-          <span style={{ color: '#C5221F', fontWeight: 500 }}>
+          <span style={{ color: 'var(--md-sys-color-error, #BA1A1A)', fontWeight: 600 }}>
             {lang === 'ur' ? '24 گھنٹے اموات' : '24h mortality'}
           </span>
-          <span style={{ ...monoStyle, fontWeight: 600, color: '#C5221F' }}>
+          <span style={{ ...monoStyle, fontWeight: 700, color: 'var(--md-sys-color-error, #BA1A1A)' }}>
             {row.dailyMortality24h} {birdsShort} ({row.dailyMortalityPct}%)
           </span>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 11, color: '#5F6368' }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            gap: 12,
+            fontSize: 11,
+            color: 'var(--md-sys-color-on-surface-variant, #414944)',
+          }}
+        >
           <span>{lang === 'ur' ? 'دن / رات' : 'Day / Night'}</span>
           <span style={monoStyle}>
             {row.dayMortalityVal} + {row.nightMortalityVal}
@@ -204,20 +247,35 @@ const MortalityTooltip: React.FC<MortalityTooltipProps> = ({
             display: 'flex',
             justifyContent: 'space-between',
             gap: 12,
-            borderTop: '1px solid #E8EAED',
-            paddingTop: 6,
+            backgroundColor: 'var(--md-sys-color-error-container, #FFDAD6)',
+            padding: '6px 8px',
+            borderRadius: 10,
           }}
         >
-          <span style={{ color: '#A50E0E', fontWeight: 600 }}>
+          <span style={{ color: 'var(--md-sys-color-on-error-container, #410002)', fontWeight: 600 }}>
             {lang === 'ur' ? 'مجموعی اموات' : 'Cumulative mortality'}
           </span>
-          <span style={{ ...monoStyle, fontWeight: 600, color: '#A50E0E' }}>
+          <span
+            style={{
+              ...monoStyle,
+              fontWeight: 700,
+              color: 'var(--md-sys-color-on-error-container, #410002)',
+            }}
+          >
             {row.cumulativeMortality} ({row.cumulativeMortalityPct}%)
           </span>
         </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, fontSize: 11, color: '#5F6368' }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            gap: 12,
+            fontSize: 11,
+            color: 'var(--md-sys-color-on-surface-variant, #414944)',
+          }}
+        >
           <span>{lang === 'ur' ? 'باقی پرندے' : 'Remaining birds'}</span>
-          <span style={{ ...monoStyle, fontWeight: 600, color: '#202124' }}>
+          <span style={{ ...monoStyle, fontWeight: 600, color: 'var(--md-sys-color-on-surface, #181D1A)' }}>
             {row.remainingBirds.toLocaleString()}
           </span>
         </div>
@@ -300,7 +358,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
   if (!activeFlock || !summary) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-        {/* Overall Farm KPI Strip even when 0 flocks exist */}
         <section
           style={{
             display: 'grid',
@@ -308,69 +365,58 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
             gap: 12,
           }}
         >
-          <div style={{ ...cardStyle, padding: '16px 20px' }}>
-            <div style={{ fontSize: 13, fontWeight: 500, color: '#5F6368' }}>
-              {t('totalSheds')}
+          {[
+            { label: t('totalSheds'), value: sheds.length, color: 'var(--md-sys-color-on-surface, #181D1A)' },
+            { label: t('activeFlocks'), value: 0, color: 'var(--md-sys-color-primary, #0D6E52)' },
+            { label: t('completedFlocks'), value: 0, color: 'var(--md-sys-color-on-surface, #181D1A)' },
+            { label: t('missingLogs'), value: 0, color: 'var(--md-sys-color-on-surface, #181D1A)' },
+          ].map((kpi, idx) => (
+            <div key={idx} style={{ ...tonalCardStyle, padding: '18px 22px' }}>
+              <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--md-sys-color-on-surface-variant, #414944)' }}>
+                {kpi.label}
+              </div>
+              <div style={{ ...monoStyle, fontSize: 30, fontWeight: 600, color: kpi.color, marginTop: 6 }}>
+                {kpi.value}
+              </div>
             </div>
-            <div style={{ ...monoStyle, fontSize: 28, fontWeight: 600, color: '#202124', marginTop: 6 }}>
-              {sheds.length}
-            </div>
-          </div>
-
-          <div style={{ ...cardStyle, padding: '16px 20px' }}>
-            <div style={{ fontSize: 13, fontWeight: 500, color: '#5F6368' }}>
-              {t('activeFlocks')}
-            </div>
-            <div style={{ ...monoStyle, fontSize: 28, fontWeight: 600, color: '#0D6E52', marginTop: 6 }}>
-              0
-            </div>
-          </div>
-
-          <div style={{ ...cardStyle, padding: '16px 20px' }}>
-            <div style={{ fontSize: 13, fontWeight: 500, color: '#5F6368' }}>
-              {t('completedFlocks')}
-            </div>
-            <div style={{ ...monoStyle, fontSize: 28, fontWeight: 600, color: '#202124', marginTop: 6 }}>
-              0
-            </div>
-          </div>
-
-          <div style={{ ...cardStyle, padding: '16px 20px' }}>
-            <div style={{ fontSize: 13, fontWeight: 500, color: '#5F6368' }}>
-              {t('missingLogs')}
-            </div>
-            <div style={{ ...monoStyle, fontSize: 28, fontWeight: 600, color: '#202124', marginTop: 6 }}>
-              0
-            </div>
-          </div>
+          ))}
         </section>
 
         <section
           style={{
-            ...cardStyle,
-            padding: '40px 24px',
+            ...tonalCardStyle,
+            borderRadius: 28,
+            padding: '44px 24px',
             textAlign: 'center',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
-            gap: 12,
+            gap: 14,
           }}
         >
           <div
             style={{
-              width: 48,
-              height: 48,
-              borderRadius: 12,
-              backgroundColor: '#E6F4EF',
-              color: '#0D6E52',
+              width: 56,
+              height: 56,
+              borderRadius: 18,
+              backgroundColor: 'var(--md-sys-color-primary-container, #A7F3D0)',
+              color: 'var(--md-sys-color-on-primary-container, #002116)',
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <BarChart3 size={24} strokeWidth={1.8} />
+            <BarChart3 size={26} strokeWidth={1.9} />
           </div>
-          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, color: '#202124' }}>
+          <h2
+            style={{
+              margin: 0,
+              fontFamily: FONT_DISPLAY,
+              fontSize: 20,
+              fontWeight: 600,
+              color: 'var(--md-sys-color-on-surface, #181D1A)',
+            }}
+          >
             {language === 'ur' ? 'ابھی تک کوئی فلاک شامل نہیں کیا گیا' : 'No flocks created yet'}
           </h2>
           <p
@@ -378,8 +424,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
               margin: 0,
               maxWidth: 460,
               fontSize: 14,
-              lineHeight: language === 'ur' ? 1.8 : 1.6,
-              color: '#5F6368',
+              lineHeight: language === 'ur' ? 1.85 : 1.6,
+              color: 'var(--md-sys-color-on-surface-variant, #414944)',
             }}
           >
             {language === 'ur'
@@ -395,7 +441,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      {/* 1. Overall Farm KPI Strip (4 Enterprise Cards) */}
+      {/* 1. Overall Farm KPI Strip (M3 Tonal Cards) */}
       <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div
           style={{
@@ -404,29 +450,53 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
             gap: 12,
           }}
         >
-          <div style={{ ...cardStyle, padding: '16px 20px' }}>
-            <div style={{ fontSize: 13, fontWeight: 500, color: '#5F6368' }}>
+          <div style={{ ...tonalCardStyle, padding: '18px 22px' }}>
+            <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--md-sys-color-on-surface-variant, #414944)' }}>
               {t('totalSheds')}
             </div>
-            <div style={{ ...monoStyle, fontSize: 28, fontWeight: 600, color: '#202124', marginTop: 6 }}>
+            <div
+              style={{
+                ...monoStyle,
+                fontSize: 30,
+                fontWeight: 600,
+                color: 'var(--md-sys-color-on-surface, #181D1A)',
+                marginTop: 6,
+              }}
+            >
               {sheds.length}
             </div>
           </div>
 
-          <div style={{ ...cardStyle, padding: '16px 20px' }}>
-            <div style={{ fontSize: 13, fontWeight: 500, color: '#5F6368' }}>
+          <div style={{ ...tonalCardStyle, padding: '18px 22px' }}>
+            <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--md-sys-color-on-surface-variant, #414944)' }}>
               {t('activeFlocks')}
             </div>
-            <div style={{ ...monoStyle, fontSize: 28, fontWeight: 600, color: '#0D6E52', marginTop: 6 }}>
+            <div
+              style={{
+                ...monoStyle,
+                fontSize: 30,
+                fontWeight: 600,
+                color: 'var(--md-sys-color-primary, #0D6E52)',
+                marginTop: 6,
+              }}
+            >
               {activeFlockCount}
             </div>
           </div>
 
-          <div style={{ ...cardStyle, padding: '16px 20px' }}>
-            <div style={{ fontSize: 13, fontWeight: 500, color: '#5F6368' }}>
+          <div style={{ ...tonalCardStyle, padding: '18px 22px' }}>
+            <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--md-sys-color-on-surface-variant, #414944)' }}>
               {t('completedFlocks')}
             </div>
-            <div style={{ ...monoStyle, fontSize: 28, fontWeight: 600, color: '#202124', marginTop: 6 }}>
+            <div
+              style={{
+                ...monoStyle,
+                fontSize: 30,
+                fontWeight: 600,
+                color: 'var(--md-sys-color-on-surface, #181D1A)',
+                marginTop: 6,
+              }}
+            >
               {completedFlockCount}
             </div>
           </div>
@@ -435,13 +505,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
             type="button"
             onClick={() => setShowMissingList((v) => !v)}
             style={{
-              ...cardStyle,
+              ...tonalCardStyle,
               textAlign: 'start',
-              padding: '16px 20px',
-              backgroundColor: missingCount > 0 ? '#FEF7E0' : '#FFFFFF',
-              borderColor: missingCount > 0 ? '#F9DF9B' : '#DADCE0',
+              padding: '18px 22px',
+              backgroundColor:
+                missingCount > 0
+                  ? 'var(--md-sys-color-warning-container, #FFDCBE)'
+                  : 'var(--md-sys-color-surface-container-low, #F0F5F1)',
               cursor: 'pointer',
-              color: missingCount > 0 ? '#B06000' : '#202124',
+              color:
+                missingCount > 0
+                  ? 'var(--md-sys-color-on-warning-container, #2D1600)'
+                  : 'var(--md-sys-color-on-surface, #181D1A)',
+              transition: `background-color ${SPRING_EFFECTS}`,
             }}
           >
             <div
@@ -450,8 +526,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 fontSize: 13,
-                fontWeight: 500,
-                color: missingCount > 0 ? '#B06000' : '#5F6368',
+                fontWeight: 600,
+                color:
+                  missingCount > 0
+                    ? 'var(--md-sys-color-on-warning-container, #2D1600)'
+                    : 'var(--md-sys-color-on-surface-variant, #414944)',
               }}
             >
               <span>
@@ -463,7 +542,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
             <div
               style={{
                 ...monoStyle,
-                fontSize: 28,
+                fontSize: 30,
                 fontWeight: 600,
                 marginTop: 6,
                 display: 'flex',
@@ -480,18 +559,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
         {showMissingList && (
           <div
             style={{
-              padding: '12px 16px',
-              backgroundColor: missingCount > 0 ? '#FEF7E0' : '#E6F4EA',
-              border: `1px solid ${missingCount > 0 ? '#F9DF9B' : '#CEEAD6'}`,
-              borderRadius: 12,
-              color: missingCount > 0 ? '#B06000' : '#137333',
+              padding: '14px 18px',
+              backgroundColor:
+                missingCount > 0
+                  ? 'var(--md-sys-color-warning-container, #FFDCBE)'
+                  : 'var(--md-sys-color-primary-container, #A7F3D0)',
+              borderRadius: 20,
+              color:
+                missingCount > 0
+                  ? 'var(--md-sys-color-on-warning-container, #2D1600)'
+                  : 'var(--md-sys-color-on-primary-container, #002116)',
               fontSize: 13,
             }}
           >
             {missingCount === 0 ? (
               <span>{t('noMissingDates')}</span>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div style={{ fontWeight: 600 }}>
                   {t('missingDatesTitle')} — {activeFlock.flockNumber}
                 </div>
@@ -503,12 +587,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
                       onClick={() => onJumpToDate?.(activeFlock.id, d)}
                       style={{
                         ...monoStyle,
-                        padding: '5px 12px',
+                        padding: '6px 14px',
                         fontSize: 12,
-                        fontWeight: 500,
-                        backgroundColor: '#FFFFFF',
-                        color: '#B06000',
-                        border: '1px solid #F0C36D',
+                        fontWeight: 600,
+                        backgroundColor: 'var(--md-sys-color-surface-container-lowest, #FFFFFF)',
+                        color: 'var(--md-sys-color-warning, #8C5000)',
+                        border: 'none',
                         borderRadius: 9999,
                         cursor: onJumpToDate ? 'pointer' : 'default',
                       }}
@@ -523,12 +607,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
         )}
       </section>
 
-      {/* 2. Individual Flock Selector + Metadata + ExportBar */}
-      <section style={cardStyle}>
+      {/* 2. Individual Flock Selector + Nested Metadata Well + ExportBar */}
+      <section style={{ ...tonalCardStyle, padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div
           style={{
-            padding: '16px 20px',
-            borderBottom: '1px solid #E8EAED',
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',
@@ -539,7 +621,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <label
               htmlFor="dashboard-flock-select"
-              style={{ fontSize: 13, fontWeight: 500, color: '#5F6368' }}
+              style={{ fontSize: 13, fontWeight: 600, color: 'var(--md-sys-color-on-surface-variant, #414944)' }}
             >
               {t('selectFlock')}
             </label>
@@ -549,12 +631,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
               onChange={(e) => setSelectedFlockId(e.target.value)}
               style={{
                 ...monoStyle,
-                padding: '0 12px',
-                height: 38,
-                backgroundColor: '#FFFFFF',
-                color: '#202124',
-                border: '1px solid #DADCE0',
-                borderRadius: 8,
+                padding: '0 14px',
+                height: 40,
+                backgroundColor: 'var(--md-sys-color-surface-container-lowest, #FFFFFF)',
+                color: 'var(--md-sys-color-on-surface, #181D1A)',
+                border: '1px solid var(--md-sys-color-outline-variant, #C1C9C2)',
+                borderRadius: 12,
                 fontSize: 13,
                 fontWeight: 600,
               }}
@@ -568,12 +650,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
             </select>
             <span
               style={{
-                padding: '4px 10px',
+                padding: '5px 12px',
                 fontSize: 12,
                 fontWeight: 600,
                 borderRadius: 9999,
-                backgroundColor: activeFlock.status === 'active' ? '#E6F4EA' : '#F1F3F4',
-                color: activeFlock.status === 'active' ? '#137333' : '#5F6368',
+                backgroundColor:
+                  activeFlock.status === 'active'
+                    ? 'var(--md-sys-color-primary-container, #A7F3D0)'
+                    : 'var(--md-sys-color-surface-container-highest, #DAE4DD)',
+                color:
+                  activeFlock.status === 'active'
+                    ? 'var(--md-sys-color-on-primary-container, #002116)'
+                    : 'var(--md-sys-color-on-surface-variant, #414944)',
               }}
             >
               {activeFlock.status === 'active' ? t('statusActive') : t('statusClosed')}
@@ -583,16 +671,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
           <ExportBar mode="dashboard" flockId={activeFlock.id} />
         </div>
 
-        {/* Clean Metadata Strip */}
+        {/* Tonal Nested Metadata Well */}
         <div
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-            padding: '12px 20px',
+            padding: '14px 18px',
             gap: '10px 16px',
-            backgroundColor: '#F8F9FA',
-            borderBottomLeftRadius: 12,
-            borderBottomRightRadius: 12,
+            backgroundColor: 'var(--md-sys-color-surface-container-lowest, #FFFFFF)',
+            borderRadius: 16,
           }}
         >
           {[
@@ -604,14 +691,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
             { label: t('supervisor'), value: activeFlock.supervisorName },
           ].map((item, idx) => (
             <div key={idx}>
-              <div style={{ fontSize: 11, fontWeight: 500, color: '#5F6368' }}>
+              <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--md-sys-color-on-surface-variant, #414944)' }}>
                 {item.label}
               </div>
               <div
                 style={{
-                  fontSize: 13,
+                  fontSize: 13.5,
                   fontWeight: 600,
-                  color: '#202124',
+                  color: 'var(--md-sys-color-on-surface, #181D1A)',
                   marginTop: 2,
                   ...(item.mono ? monoStyle : {}),
                 }}
@@ -623,102 +710,130 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
         </div>
       </section>
 
-      {/* 3. 4 Flock KPI Summary Cards */}
+      {/* 3. 4 Flock KPI Summary Cards (M3 Expressive Typography) */}
       <section
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(205px, 1fr))',
           gap: 12,
         }}
       >
-        {/* Current Age */}
-        <div style={{ ...cardStyle, padding: '16px 20px' }}>
-          <div style={{ fontSize: 13, fontWeight: 500, color: '#5F6368' }}>
+        <div style={{ ...tonalCardStyle, padding: '18px 22px' }}>
+          <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--md-sys-color-on-surface-variant, #414944)' }}>
             {t('currentAge')}
           </div>
-          <div style={{ ...monoStyle, fontSize: 28, fontWeight: 600, color: '#202124', marginTop: 6 }}>
+          <div
+            style={{
+              ...monoStyle,
+              fontSize: 30,
+              fontWeight: 600,
+              color: 'var(--md-sys-color-on-surface, #181D1A)',
+              marginTop: 6,
+            }}
+          >
             {t('dayLabel')} {summary.currentAgeDay}
           </div>
-          <div style={{ ...monoStyle, fontSize: 12, color: '#5F6368', marginTop: 6 }}>
+          <div style={{ ...monoStyle, fontSize: 12, color: 'var(--md-sys-color-on-surface-variant, #414944)', marginTop: 6 }}>
             {summary.loggedDays}/{summary.expectedDays} {t('colLoggedDays')} · {summary.dataCompletenessPct}%
           </div>
         </div>
 
-        {/* Cumulative Feed */}
-        <div style={{ ...cardStyle, padding: '16px 20px' }}>
+        <div style={{ ...tonalCardStyle, padding: '18px 22px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <span style={{ fontSize: 13, fontWeight: 500, color: '#5F6368' }}>
+            <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--md-sys-color-on-surface-variant, #414944)' }}>
               {t('cumFeedKpi')}
             </span>
             <span
               style={{
-                padding: '2px 8px',
+                padding: '3px 10px',
                 borderRadius: 9999,
-                backgroundColor: '#E6F4EA',
-                color: '#137333',
+                backgroundColor: 'var(--md-sys-color-primary-container, #A7F3D0)',
+                color: 'var(--md-sys-color-on-primary-container, #002116)',
                 fontSize: 11,
-                fontWeight: 600,
+                fontWeight: 700,
                 ...monoStyle,
               }}
             >
               {summary.feedPerBirdKg.toFixed(3)} {t('kgShort')}/{language === 'ur' ? 'پرندہ' : 'bird'}
             </span>
           </div>
-          <div style={{ ...monoStyle, fontSize: 28, fontWeight: 600, color: '#137333', marginTop: 6 }}>
+          <div
+            style={{
+              ...monoStyle,
+              fontSize: 30,
+              fontWeight: 600,
+              color: 'var(--md-sys-color-primary, #0D6E52)',
+              marginTop: 6,
+            }}
+          >
             {summary.cumulativeFeedBags}{' '}
             <span style={{ fontSize: 14, fontWeight: 500 }}>{t('bagsShort')}</span>
           </div>
-          <div style={{ ...monoStyle, fontSize: 12, color: '#5F6368', marginTop: 6 }}>
+          <div style={{ ...monoStyle, fontSize: 12, color: 'var(--md-sys-color-on-surface-variant, #414944)', marginTop: 6 }}>
             {summary.cumulativeFeedKg.toLocaleString()} {t('kgShort')}
           </div>
         </div>
 
-        {/* Cumulative Mortality */}
-        <div style={{ ...cardStyle, padding: '16px 20px' }}>
+        <div style={{ ...tonalCardStyle, padding: '18px 22px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <span style={{ fontSize: 13, fontWeight: 500, color: '#5F6368' }}>
+            <span style={{ fontSize: 13, fontWeight: 500, color: 'var(--md-sys-color-on-surface-variant, #414944)' }}>
               {t('cumMortalityKpi')}
             </span>
             <span
               style={{
-                padding: '2px 8px',
+                padding: '3px 10px',
                 borderRadius: 9999,
-                backgroundColor: '#FCE8E6',
-                color: '#C5221F',
+                backgroundColor: 'var(--md-sys-color-error-container, #FFDAD6)',
+                color: 'var(--md-sys-color-on-error-container, #410002)',
                 fontSize: 11,
-                fontWeight: 600,
+                fontWeight: 700,
                 ...monoStyle,
               }}
             >
               {summary.cumulativeMortalityPct}%
             </span>
           </div>
-          <div style={{ ...monoStyle, fontSize: 28, fontWeight: 600, color: '#C5221F', marginTop: 6 }}>
+          <div
+            style={{
+              ...monoStyle,
+              fontSize: 30,
+              fontWeight: 600,
+              color: 'var(--md-sys-color-error, #BA1A1A)',
+              marginTop: 6,
+            }}
+          >
             {summary.cumulativeMortality.toLocaleString()}{' '}
             <span style={{ fontSize: 14, fontWeight: 500 }}>{t('birdsShort')}</span>
           </div>
-          <div style={{ ...monoStyle, fontSize: 12, color: '#5F6368', marginTop: 6 }}>
+          <div style={{ ...monoStyle, fontSize: 12, color: 'var(--md-sys-color-on-surface-variant, #414944)', marginTop: 6 }}>
             {summary.latestLoggedAgeDay > 0
               ? `${summary.cumulativeMortalityPct}% (${t('atDay')} ${summary.latestLoggedAgeDay})`
               : '0%'}
           </div>
         </div>
 
-        {/* Remaining Birds */}
-        <div style={{ ...cardStyle, padding: '16px 20px' }}>
-          <div style={{ fontSize: 13, fontWeight: 500, color: '#5F6368' }}>
+        <div style={{ ...tonalCardStyle, padding: '18px 22px' }}>
+          <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--md-sys-color-on-surface-variant, #414944)' }}>
             {t('remainingBirdsKpi')}
           </div>
-          <div style={{ ...monoStyle, fontSize: 28, fontWeight: 600, color: '#202124', marginTop: 6 }}>
+          <div
+            style={{
+              ...monoStyle,
+              fontSize: 30,
+              fontWeight: 600,
+              color: 'var(--md-sys-color-on-surface, #181D1A)',
+              marginTop: 6,
+            }}
+          >
             {summary.remainingBirds.toLocaleString()}
           </div>
-          <div style={{ ...monoStyle, fontSize: 12, color: '#5F6368', marginTop: 6 }}>
+          <div style={{ ...monoStyle, fontSize: 12, color: 'var(--md-sys-color-on-surface-variant, #414944)', marginTop: 6 }}>
             / {activeFlock.initialBirdCount.toLocaleString()} {t('birdsPlaced')}
           </div>
         </div>
       </section>
 
-      {/* 4. Date Range Filter Segmented Pills */}
+      {/* 4. M3 Expressive Shape-Morphing Date Range Filter Chips */}
       <div
         className="no-print"
         style={{
@@ -733,15 +848,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
           style={{
             display: 'inline-flex',
             alignItems: 'center',
-            gap: 4,
-            padding: 4,
-            backgroundColor: '#F1F3F4',
-            borderRadius: 9999,
+            gap: 6,
             flexWrap: 'wrap',
           }}
         >
-          <span style={{ display: 'inline-flex', paddingInlineStart: 8, paddingInlineEnd: 4, color: '#5F6368' }}>
-            <Calendar size={14} strokeWidth={2} />
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              paddingInlineEnd: 4,
+              color: 'var(--md-sys-color-on-surface-variant, #414944)',
+            }}
+          >
+            <Calendar size={16} strokeWidth={2} />
           </span>
           {(
             [
@@ -758,15 +877,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
                 type="button"
                 onClick={() => setRangeMode(btn.id)}
                 style={{
-                  padding: '6px 14px',
-                  fontSize: 12,
-                  fontWeight: active ? 600 : 500,
+                  padding: '8px 16px',
+                  fontSize: 13,
+                  fontWeight: active ? 700 : 500,
                   border: 'none',
-                  borderRadius: 9999,
+                  borderRadius: active ? 12 : 9999,
                   cursor: 'pointer',
-                  backgroundColor: active ? '#FFFFFF' : 'transparent',
-                  color: active ? '#0D6E52' : '#5F6368',
-                  boxShadow: active ? '0 1px 2px rgba(60, 64, 67, 0.14)' : 'none',
+                  backgroundColor: active
+                    ? 'var(--md-sys-color-primary-container, #A7F3D0)'
+                    : 'var(--md-sys-color-surface-container-high, #E2EAE4)',
+                  color: active
+                    ? 'var(--md-sys-color-on-primary-container, #002116)'
+                    : 'var(--md-sys-color-on-surface-variant, #414944)',
+                  transition: `border-radius ${SPRING_SPATIAL}, background-color ${SPRING_EFFECTS}, font-weight ${SPRING_EFFECTS}`,
                 }}
               >
                 {btn.label}
@@ -784,15 +907,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
               aria-label="Start date"
               style={{
                 ...monoStyle,
-                padding: '6px 10px',
-                border: '1px solid #DADCE0',
-                borderRadius: 8,
-                backgroundColor: '#FFFFFF',
-                color: '#202124',
+                padding: '7px 12px',
+                border: '1px solid var(--md-sys-color-outline-variant, #C1C9C2)',
+                borderRadius: 12,
+                backgroundColor: 'var(--md-sys-color-surface-container-lowest, #FFFFFF)',
+                color: 'var(--md-sys-color-on-surface, #181D1A)',
                 fontSize: 12,
               }}
             />
-            <span style={{ fontSize: 12, color: '#5F6368' }}>→</span>
+            <span style={{ fontSize: 12, color: 'var(--md-sys-color-on-surface-variant, #414944)' }}>→</span>
             <input
               type="date"
               value={customEnd}
@@ -800,11 +923,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
               aria-label="End date"
               style={{
                 ...monoStyle,
-                padding: '6px 10px',
-                border: '1px solid #DADCE0',
-                borderRadius: 8,
-                backgroundColor: '#FFFFFF',
-                color: '#202124',
+                padding: '7px 12px',
+                border: '1px solid var(--md-sys-color-outline-variant, #C1C9C2)',
+                borderRadius: 12,
+                backgroundColor: 'var(--md-sys-color-surface-container-lowest, #FFFFFF)',
+                color: 'var(--md-sys-color-on-surface, #181D1A)',
                 fontSize: 12,
               }}
             />
@@ -812,7 +935,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
         )}
       </div>
 
-      {/* 5. Two Airy Recharts Dual-Axis Charts */}
+      {/* 5. Two Airy M3 Tonal Recharts Dual-Axis Charts */}
       <div
         style={{
           display: 'grid',
@@ -820,42 +943,58 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
           gap: 16,
         }}
       >
-        {/* Chart 1: Daily & Cumulative Feed */}
-        <section style={cardStyle}>
+        {/* Chart 1: Feed */}
+        <section style={{ ...tonalCardStyle, paddingBottom: 14 }}>
           <div style={cardHeaderStyle}>
             <h3 style={cardTitleStyle}>{t('feedChartTitle')}</h3>
             <span
               style={{
                 ...monoStyle,
                 fontSize: 11,
-                fontWeight: 600,
-                padding: '3px 9px',
+                fontWeight: 700,
+                padding: '4px 10px',
                 borderRadius: 9999,
-                backgroundColor: '#E6F4EA',
-                color: '#137333',
+                backgroundColor: 'var(--md-sys-color-primary-container, #A7F3D0)',
+                color: 'var(--md-sys-color-on-primary-container, #002116)',
               }}
             >
               {t('unitBags')} / {t('unitKg')}
             </span>
           </div>
-          <div style={{ padding: '16px 12px 12px 4px', height: 300, direction: 'ltr' }}>
+          <div
+            style={{
+              margin: '0 14px',
+              padding: '14px 10px 8px 4px',
+              height: 295,
+              direction: 'ltr',
+              backgroundColor: 'var(--md-sys-color-surface-container-lowest, #FFFFFF)',
+              borderRadius: 16,
+            }}
+          >
             {chartData.length === 0 ? (
-              <div style={{ padding: 24, textAlign: 'center', fontSize: 13, color: '#5F6368' }}>
+              <div
+                style={{
+                  padding: 24,
+                  textAlign: 'center',
+                  fontSize: 13,
+                  color: 'var(--md-sys-color-on-surface-variant, #414944)',
+                }}
+              >
                 {t('noLogsYet')}
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={chartData} margin={{ top: 8, right: 8, bottom: 4, left: 0 }}>
-                  <CartesianGrid stroke="#E8EAED" strokeDasharray="3 3" vertical={false} />
+                  <CartesianGrid stroke="#DAE4DD" strokeDasharray="3 3" vertical={false} />
                   <XAxis
                     dataKey="axisLabel"
-                    tick={{ fill: '#5F6368', fontSize: 11, fontFamily: FONT_MONO }}
+                    tick={{ fill: '#414944', fontSize: 11, fontFamily: FONT_MONO }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
                     yAxisId="left"
-                    tick={{ fill: '#5F6368', fontSize: 11, fontFamily: FONT_MONO }}
+                    tick={{ fill: '#414944', fontSize: 11, fontFamily: FONT_MONO }}
                     axisLine={false}
                     tickLine={false}
                     width={40}
@@ -863,7 +1002,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
                   <YAxis
                     yAxisId="right"
                     orientation="right"
-                    tick={{ fill: '#5F6368', fontSize: 11, fontFamily: FONT_MONO }}
+                    tick={{ fill: '#414944', fontSize: 11, fontFamily: FONT_MONO }}
                     axisLine={false}
                     tickLine={false}
                     width={44}
@@ -883,8 +1022,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
                     yAxisId="left"
                     dataKey="dailyFeedBags"
                     name={language === 'ur' ? '24 گھنٹے فیڈ (بوریاں)' : '24h Feed (Bags)'}
-                    fill="#137333"
-                    radius={[4, 4, 0, 0]}
+                    fill="#0D6E52"
+                    radius={[6, 6, 0, 0]}
                     maxBarSize={30}
                   />
                   <Line
@@ -892,9 +1031,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
                     type="monotone"
                     dataKey="cumulativeFeedBags"
                     name={language === 'ur' ? 'مجموعی فیڈ (بوریاں)' : 'Cum. Feed (Bags)'}
-                    stroke="#084C38"
+                    stroke="#002116"
                     strokeWidth={2.5}
-                    dot={{ r: 3.5, fill: '#084C38', strokeWidth: 0 }}
+                    dot={{ r: 3.5, fill: '#002116', strokeWidth: 0 }}
                     activeDot={{ r: 5.5, fill: '#0D6E52', stroke: '#FFFFFF', strokeWidth: 2 }}
                   />
                 </ComposedChart>
@@ -903,42 +1042,58 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
           </div>
         </section>
 
-        {/* Chart 2: Daily & Cumulative Mortality */}
-        <section style={cardStyle}>
+        {/* Chart 2: Mortality */}
+        <section style={{ ...tonalCardStyle, paddingBottom: 14 }}>
           <div style={cardHeaderStyle}>
             <h3 style={cardTitleStyle}>{t('mortalityChartTitle')}</h3>
             <span
               style={{
                 ...monoStyle,
                 fontSize: 11,
-                fontWeight: 600,
-                padding: '3px 9px',
+                fontWeight: 700,
+                padding: '4px 10px',
                 borderRadius: 9999,
-                backgroundColor: '#FCE8E6',
-                color: '#C5221F',
+                backgroundColor: 'var(--md-sys-color-error-container, #FFDAD6)',
+                color: 'var(--md-sys-color-on-error-container, #410002)',
               }}
             >
               {t('birdsShort')} / %
             </span>
           </div>
-          <div style={{ padding: '16px 12px 12px 4px', height: 300, direction: 'ltr' }}>
+          <div
+            style={{
+              margin: '0 14px',
+              padding: '14px 10px 8px 4px',
+              height: 295,
+              direction: 'ltr',
+              backgroundColor: 'var(--md-sys-color-surface-container-lowest, #FFFFFF)',
+              borderRadius: 16,
+            }}
+          >
             {chartData.length === 0 ? (
-              <div style={{ padding: 24, textAlign: 'center', fontSize: 13, color: '#5F6368' }}>
+              <div
+                style={{
+                  padding: 24,
+                  textAlign: 'center',
+                  fontSize: 13,
+                  color: 'var(--md-sys-color-on-surface-variant, #414944)',
+                }}
+              >
                 {t('noLogsYet')}
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={chartData} margin={{ top: 8, right: 8, bottom: 4, left: 0 }}>
-                  <CartesianGrid stroke="#E8EAED" strokeDasharray="3 3" vertical={false} />
+                  <CartesianGrid stroke="#DAE4DD" strokeDasharray="3 3" vertical={false} />
                   <XAxis
                     dataKey="axisLabel"
-                    tick={{ fill: '#5F6368', fontSize: 11, fontFamily: FONT_MONO }}
+                    tick={{ fill: '#414944', fontSize: 11, fontFamily: FONT_MONO }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <YAxis
                     yAxisId="left"
-                    tick={{ fill: '#5F6368', fontSize: 11, fontFamily: FONT_MONO }}
+                    tick={{ fill: '#414944', fontSize: 11, fontFamily: FONT_MONO }}
                     axisLine={false}
                     tickLine={false}
                     width={40}
@@ -946,7 +1101,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
                   <YAxis
                     yAxisId="right"
                     orientation="right"
-                    tick={{ fill: '#5F6368', fontSize: 11, fontFamily: FONT_MONO }}
+                    tick={{ fill: '#414944', fontSize: 11, fontFamily: FONT_MONO }}
                     axisLine={false}
                     tickLine={false}
                     width={44}
@@ -965,8 +1120,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
                     yAxisId="left"
                     dataKey="dailyMortality24h"
                     name={language === 'ur' ? '24 گھنٹے اموات' : '24h Mortality'}
-                    fill="#D93025"
-                    radius={[4, 4, 0, 0]}
+                    fill="#BA1A1A"
+                    radius={[6, 6, 0, 0]}
                     maxBarSize={30}
                   />
                   <Line
@@ -974,10 +1129,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
                     type="monotone"
                     dataKey="cumulativeMortality"
                     name={language === 'ur' ? 'مجموعی اموات' : 'Cum. Mortality'}
-                    stroke="#A50E0E"
+                    stroke="#690005"
                     strokeWidth={2.5}
-                    dot={{ r: 3.5, fill: '#A50E0E', strokeWidth: 0 }}
-                    activeDot={{ r: 5.5, fill: '#C5221F', stroke: '#FFFFFF', strokeWidth: 2 }}
+                    dot={{ r: 3.5, fill: '#690005', strokeWidth: 0 }}
+                    activeDot={{ r: 5.5, fill: '#BA1A1A', stroke: '#FFFFFF', strokeWidth: 2 }}
                   />
                 </ComposedChart>
               </ResponsiveContainer>
@@ -987,32 +1142,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
       </div>
 
       {/* 6. Chronological Health & Illness Timeline Card */}
-      <section style={cardStyle}>
+      <section style={{ ...tonalCardStyle, paddingBottom: 16 }}>
         <div style={cardHeaderStyle}>
           <h3 style={cardTitleStyle}>{t('healthTimelineTitle')}</h3>
-          <div
-            className="no-print"
-            style={{
-              display: 'inline-flex',
-              padding: 3,
-              backgroundColor: '#F1F3F4',
-              borderRadius: 9999,
-              gap: 3,
-            }}
-          >
+          <div className="no-print" style={{ display: 'inline-flex', gap: 6 }}>
             <button
               type="button"
               onClick={() => setHealthEventsOnly(false)}
               style={{
-                padding: '5px 12px',
+                padding: '6px 14px',
                 fontSize: 12,
-                fontWeight: !healthEventsOnly ? 600 : 500,
+                fontWeight: !healthEventsOnly ? 700 : 500,
                 border: 'none',
-                borderRadius: 9999,
+                borderRadius: !healthEventsOnly ? 10 : 9999,
                 cursor: 'pointer',
-                backgroundColor: !healthEventsOnly ? '#FFFFFF' : 'transparent',
-                color: !healthEventsOnly ? '#0D6E52' : '#5F6368',
-                boxShadow: !healthEventsOnly ? '0 1px 2px rgba(60, 64, 67, 0.14)' : 'none',
+                backgroundColor: !healthEventsOnly
+                  ? 'var(--md-sys-color-primary-container, #A7F3D0)'
+                  : 'var(--md-sys-color-surface-container-high, #E2EAE4)',
+                color: !healthEventsOnly
+                  ? 'var(--md-sys-color-on-primary-container, #002116)'
+                  : 'var(--md-sys-color-on-surface-variant, #414944)',
+                transition: `border-radius ${SPRING_SPATIAL}, background-color ${SPRING_EFFECTS}`,
               }}
             >
               {language === 'ur' ? 'تمام نوٹس' : 'All notes'}
@@ -1021,15 +1171,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
               type="button"
               onClick={() => setHealthEventsOnly(true)}
               style={{
-                padding: '5px 12px',
+                padding: '6px 14px',
                 fontSize: 12,
-                fontWeight: healthEventsOnly ? 600 : 500,
+                fontWeight: healthEventsOnly ? 700 : 500,
                 border: 'none',
-                borderRadius: 9999,
+                borderRadius: healthEventsOnly ? 10 : 9999,
                 cursor: 'pointer',
-                backgroundColor: healthEventsOnly ? '#FFFFFF' : 'transparent',
-                color: healthEventsOnly ? '#C5221F' : '#5F6368',
-                boxShadow: healthEventsOnly ? '0 1px 2px rgba(60, 64, 67, 0.14)' : 'none',
+                backgroundColor: healthEventsOnly
+                  ? 'var(--md-sys-color-error-container, #FFDAD6)'
+                  : 'var(--md-sys-color-surface-container-high, #E2EAE4)',
+                color: healthEventsOnly
+                  ? 'var(--md-sys-color-on-error-container, #410002)'
+                  : 'var(--md-sys-color-on-surface-variant, #414944)',
+                transition: `border-radius ${SPRING_SPATIAL}, background-color ${SPRING_EFFECTS}`,
               }}
             >
               {language === 'ur' ? 'بیماری / دوائی / ویکسین' : 'Illness, med & vaccine'}
@@ -1038,18 +1192,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
         </div>
 
         {healthTimelineLogs.length === 0 ? (
-          <div style={{ padding: '20px', fontSize: 13, color: '#5F6368' }}>
+          <div
+            style={{
+              margin: '0 16px',
+              padding: '20px',
+              borderRadius: 16,
+              backgroundColor: 'var(--md-sys-color-surface-container-lowest, #FFFFFF)',
+              fontSize: 13,
+              color: 'var(--md-sys-color-on-surface-variant, #414944)',
+            }}
+          >
             {t('noHealthEvents')}
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            {healthTimelineLogs.map((row, idx) => (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '0 16px' }}>
+            {healthTimelineLogs.map((row) => (
               <div
                 key={row.id}
                 style={{
-                  padding: '14px 20px',
-                  borderBottom:
-                    idx < healthTimelineLogs.length - 1 ? '1px solid #E8EAED' : 'none',
+                  padding: '14px 18px',
+                  borderRadius: 16,
+                  backgroundColor: 'var(--md-sys-color-surface-container-lowest, #FFFFFF)',
                   display: 'grid',
                   gridTemplateColumns: 'minmax(130px, auto) 1fr auto',
                   gap: 14,
@@ -1057,10 +1220,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
                 }}
               >
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                  <span style={{ ...monoStyle, fontSize: 13, fontWeight: 600, color: '#202124' }}>
+                  <span
+                    style={{
+                      ...monoStyle,
+                      fontSize: 13,
+                      fontWeight: 600,
+                      color: 'var(--md-sys-color-on-surface, #181D1A)',
+                    }}
+                  >
                     {t('dayLabel')} {row.flockAgeDay} · {row.date}
                   </span>
-                  <span style={{ ...monoStyle, fontSize: 11, color: '#5F6368' }}>
+                  <span
+                    style={{
+                      ...monoStyle,
+                      fontSize: 11,
+                      color: 'var(--md-sys-color-on-surface-variant, #414944)',
+                    }}
+                  >
                     {language === 'ur' ? 'اموات' : 'Mort'}: {row.dailyMortality24h} ·{' '}
                     {language === 'ur' ? 'فیڈ' : 'Feed'}: {row.dailyFeedBags}
                   </span>
@@ -1074,9 +1250,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
                         <span
                           key={tg}
                           style={{
-                            padding: '3px 10px',
+                            padding: '3px 11px',
                             fontSize: 11,
-                            fontWeight: 600,
+                            fontWeight: 700,
                             borderRadius: 9999,
                             color: st.color,
                             backgroundColor: st.bg,
@@ -1092,7 +1268,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
                       dir="auto"
                       style={{
                         fontSize: 13.5,
-                        color: '#202124',
+                        color: 'var(--md-sys-color-on-surface, #181D1A)',
                         lineHeight: 1.75,
                       }}
                     >
@@ -1104,7 +1280,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
                 <div
                   style={{
                     fontSize: 12,
-                    color: '#80868B',
+                    color: 'var(--md-sys-color-on-surface-variant, #414944)',
                     textAlign: 'end',
                     fontWeight: 500,
                   }}

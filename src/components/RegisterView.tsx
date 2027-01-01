@@ -241,12 +241,13 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
               <th className="col-mort">{mortLabel3}</th>
               <th className="col-mort">{mortLabel4}</th>
               <th>{t('colRemarks')}</th>
+              <th className="no-print">{t('exportThisLog')}</th>
             </tr>
           </thead>
           <tbody>
             {computedLogs.length === 0 ? (
               <tr>
-                <td colSpan={11} style={{ textAlign: 'center', padding: 24, color: 'var(--ink-muted)' }}>
+                <td colSpan={12} style={{ textAlign: 'center', padding: 24, color: 'var(--ink-muted)' }}>
                   {t('noLogsYet')}
                 </td>
               </tr>
@@ -309,6 +310,14 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                         {row.remarks}
                       </div>
                     )}
+                  </td>
+                  <td className="no-print">
+                    <ExportBar
+                      mode="single-log"
+                      flockId={selectedFlock.id}
+                      logId={row.id}
+                      compact
+                    />
                   </td>
                 </tr>
               ))

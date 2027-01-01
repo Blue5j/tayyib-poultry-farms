@@ -90,6 +90,21 @@ export function buildRegisterExportData(
   };
 }
 
+export function buildSingleLogExportData(
+  flock: Flock,
+  computedLog: ComputedDailyLog,
+  settings: FarmSettings,
+  lang: Language
+): SheetExportPayload {
+  const base = buildRegisterExportData(flock, [computedLog], settings, lang);
+  return {
+    title: `Tayyib Poultry Farms — ${flock.flockNumber} (${computedLog.date}, Day ${computedLog.flockAgeDay})`,
+    sheetName: `${flock.flockNumber.slice(0, 18)}_${computedLog.date}`.slice(0, 31),
+    headers: base.headers,
+    rows: base.rows,
+  };
+}
+
 export function buildComparisonExportData(
   summaries: FlockSummary[],
   _points: ComparisonPoint[],

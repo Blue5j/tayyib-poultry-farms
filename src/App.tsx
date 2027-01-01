@@ -7,7 +7,7 @@ import { AuthGate } from './components/AuthGate';
 import { CompareView } from './components/CompareView';
 import { DailyLogView } from './components/DailyLogView';
 import { DashboardView } from './components/DashboardView';
-import { Header } from './components/Header';
+import { AppNavigation, Header } from './components/Header';
 import { RegisterView } from './components/RegisterView';
 
 const FarmAppShell: React.FC = () => {
@@ -27,32 +27,32 @@ const FarmAppShell: React.FC = () => {
 
   return (
     <div className="app-shell">
-      <Header
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        onRequestAdminUnlock={() => setShowAdminModal(true)}
-      />
+      <AppNavigation activeTab={activeTab} onSelectTab={setActiveTab} />
 
-      <main className="main-container">
-        {activeTab === 'daily-log' && (
-          <DailyLogView
-            initialDate={jumpDate}
-            onClearInitialDate={() => setJumpDate(null)}
-            onGoToAdmin={() => setActiveTab('admin')}
-          />
-        )}
-        {activeTab === 'register' && (
-          <RegisterView
-            onSelectDateForLog={handleJumpToDate}
-            onGoToAdmin={() => setActiveTab('admin')}
-          />
-        )}
-        {activeTab === 'dashboard' && <DashboardView />}
-        {activeTab === 'compare' && <CompareView />}
-        {activeTab === 'admin' && (
-          <AdminView onRequestAdminUnlock={() => setShowAdminModal(true)} />
-        )}
-      </main>
+      <div className="app-content-col">
+        <Header onRequestAdminUnlock={() => setShowAdminModal(true)} />
+
+        <main className="main-container">
+          {activeTab === 'daily-log' && (
+            <DailyLogView
+              initialDate={jumpDate}
+              onClearInitialDate={() => setJumpDate(null)}
+              onGoToAdmin={() => setActiveTab('admin')}
+            />
+          )}
+          {activeTab === 'register' && (
+            <RegisterView
+              onSelectDateForLog={handleJumpToDate}
+              onGoToAdmin={() => setActiveTab('admin')}
+            />
+          )}
+          {activeTab === 'dashboard' && <DashboardView />}
+          {activeTab === 'compare' && <CompareView />}
+          {activeTab === 'admin' && (
+            <AdminView onRequestAdminUnlock={() => setShowAdminModal(true)} />
+          )}
+        </main>
+      </div>
 
       <AdminPasswordModal
         open={showAdminModal}

@@ -4,8 +4,8 @@
   "description": "Daily shed feed & mortality logging and flock performance ledger for Tayyib Poultry Farms, Vehari.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#F8F9FA",
-  "theme_color": "#FFFFFF",
+  "background_color": "#F7FAF7",
+  "theme_color": "#EBF0EB",
   "orientation": "portrait-primary",
   "icons": [
     {

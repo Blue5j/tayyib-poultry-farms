@@ -16,6 +16,7 @@ import { buildWhatsAppDailyText, shareToWhatsApp } from '../lib/exports';
 import { HEALTH_TAG_OPTIONS, getHealthTagLabel } from '../lib/i18n';
 import { useFarmStore } from '../lib/store';
 import type { ComputedDailyLog, HealthTag } from '../types';
+import { ExportBar } from './ExportBar';
 
 interface DailyLogViewProps {
   initialDate?: string | null;
@@ -606,7 +607,7 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
           )}
 
           {/* Action Buttons */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
             <button
               type="submit"
               className="btn btn-primary btn-pill"
@@ -627,6 +628,15 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
               <MessageSquareShare size={17} />
               <span>{t('shareWhatsAppToday')}</span>
             </button>
+
+            {existingForDate && (
+              <ExportBar
+                mode="single-log"
+                flockId={selectedFlock.id}
+                logId={existingForDate.id}
+                compact
+              />
+            )}
           </div>
         </div>
       </form>
@@ -651,12 +661,13 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
                 <th className="col-mort">{mortLabel3}</th>
                 <th className="col-mort">{mortLabel4}</th>
                 <th>{t('colRemarks')}</th>
+                <th className="no-print">{t('exportThisLog')}</th>
               </tr>
             </thead>
             <tbody>
               {recentEntries.length === 0 ? (
                 <tr>
-                  <td colSpan={7} style={{ textAlign: 'center', padding: 20, color: 'var(--ink-muted)' }}>
+                  <td colSpan={8} style={{ textAlign: 'center', padding: 20, color: 'var(--ink-muted)' }}>
                     {t('noLogsYet')}
                   </td>
                 </tr>
@@ -706,6 +717,14 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
                           {row.remarks}
                         </div>
                       )}
+                    </td>
+                    <td className="no-print" onClick={(e) => e.stopPropagation()}>
+                      <ExportBar
+                        mode="single-log"
+                        flockId={selectedFlock.id}
+                        logId={row.id}
+                        compact
+                      />
                     </td>
                   </tr>
                 ))

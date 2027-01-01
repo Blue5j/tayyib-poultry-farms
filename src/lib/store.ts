@@ -12,8 +12,10 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   onSnapshot,
   setDoc,
+  updateDoc,
   writeBatch,
 } from 'firebase/firestore';
 import type {
@@ -255,7 +257,8 @@ export interface FarmStoreContextValue {
 
   // Auth actions
   signInWithGoogle: () => Promise<void>;
-  signInDemoUser: (role: 'supervisor' | 'new-employee' | 'admin') => void;
+  signInDemoUser: (role: 'supervisor' | 'new-employee' | 'admin', customName?: string) => void;
+  updateDisplayName: (newName: string) => Promise<void>;
   signOut: () => Promise<void>;
   unlockAdminMode: (password: string) => boolean;
   lockAdminMode: () => void;
@@ -431,20 +434,43 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return;
       }
       const now = new Date().toISOString();
+      let remoteProfile: Partial<UserProfile> | null = null;
+      try {
+        const snap = await getDoc(doc(services.db, 'users', fbUser.uid));
+        if (snap.exists()) {
+          remoteProfile = snap.data() as Partial<UserProfile>;
+        }
+      } catch {
+        // Offline cache or transient error
+      }
       const existing = users.find((u) => u.uid === fbUser.uid);
-      const profile: UserProfile = existing ?? {
+      const preservedDisplayName =
+        remoteProfile?.displayName ||
+        existing?.displayName ||
+        fbUser.displayName ||
+        fbUser.email?.split('@')[0] ||
+        'Employee';
+      const profile: UserProfile = {
         uid: fbUser.uid,
-        displayName: fbUser.displayName || fbUser.email?.split('@')[0] || 'Employee',
-        email: fbUser.email || '',
-        photoURL: fbUser.photoURL || undefined,
-        permitted: false,
-        createdAt: now,
+        displayName: preservedDisplayName,
+        email: fbUser.email || remoteProfile?.email || existing?.email || '',
+        photoURL: fbUser.photoURL || remoteProfile?.photoURL || existing?.photoURL,
+        permitted: remoteProfile?.permitted ?? existing?.permitted ?? false,
+        permittedAt: remoteProfile?.permittedAt ?? existing?.permittedAt,
+        permittedBy: remoteProfile?.permittedBy ?? existing?.permittedBy,
+        isAdmin: remoteProfile?.isAdmin ?? existing?.isAdmin,
+        createdAt: remoteProfile?.createdAt ?? existing?.createdAt ?? now,
         lastSeenAt: now,
       };
       setAuthType('firebase');
       setCurrentUser(profile);
+      setUsers((prev) =>
+        prev.some((u) => u.uid === profile.uid)
+          ? prev.map((u) => (u.uid === profile.uid ? profile : u))
+          : [...prev, profile]
+      );
       try {
-        await setDoc(doc(services.db, 'users', fbUser.uid), { ...profile, lastSeenAt: now }, { merge: true });
+        await setDoc(doc(services.db, 'users', fbUser.uid), profile, { merge: true });
       } catch {
         // Offline cache will sync when back online
       }
@@ -569,62 +595,142 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const { user, accessToken } = await signInWithGooglePopup();
     setGoogleAccessToken(accessToken);
     const now = new Date().toISOString();
+    let remoteProfile: Partial<UserProfile> | null = null;
+    const services = getFirebaseServices();
+    if (services) {
+      try {
+        const snap = await getDoc(doc(services.db, 'users', user.uid));
+        if (snap.exists()) {
+          remoteProfile = snap.data() as Partial<UserProfile>;
+        }
+      } catch {
+        // ignore
+      }
+    }
     const existing = users.find((u) => u.uid === user.uid);
-    const profile: UserProfile = existing ?? {
+    const profile: UserProfile = {
       uid: user.uid,
-      displayName: user.displayName || user.email?.split('@')[0] || 'Employee',
-      email: user.email || '',
-      photoURL: user.photoURL || undefined,
-      permitted: false,
-      createdAt: now,
+      displayName:
+        remoteProfile?.displayName ||
+        existing?.displayName ||
+        user.displayName ||
+        user.email?.split('@')[0] ||
+        'Employee',
+      email: user.email || remoteProfile?.email || existing?.email || '',
+      photoURL: user.photoURL || remoteProfile?.photoURL || existing?.photoURL,
+      permitted: remoteProfile?.permitted ?? existing?.permitted ?? false,
+      permittedAt: remoteProfile?.permittedAt ?? existing?.permittedAt,
+      permittedBy: remoteProfile?.permittedBy ?? existing?.permittedBy,
+      isAdmin: remoteProfile?.isAdmin ?? existing?.isAdmin,
+      createdAt: remoteProfile?.createdAt ?? existing?.createdAt ?? now,
       lastSeenAt: now,
     };
     setAuthType('firebase');
     setCurrentUser(profile);
-    if (!existing) {
-      setUsers((prev) => [...prev, profile]);
-    }
+    setUsers((prev) =>
+      prev.some((u) => u.uid === profile.uid)
+        ? prev.map((u) => (u.uid === profile.uid ? profile : u))
+        : [...prev, profile]
+    );
   }, [users]);
 
   const signInDemoUser = useCallback(
-    (role: 'supervisor' | 'new-employee' | 'admin') => {
+    (role: 'supervisor' | 'new-employee' | 'admin', customName?: string) => {
       const now = new Date().toISOString();
+      const trimmedCustom = customName?.trim();
       let profile: UserProfile;
       if (role === 'admin') {
-        profile = users.find((u) => u.uid === 'user-numan') ?? {
-          uid: 'user-numan',
-          displayName: 'Numan (Owner / Admin)',
-          email: 'numan@tayyibpoultry.pk',
-          permitted: true,
-          isAdmin: true,
-          createdAt: now,
-          lastSeenAt: now,
-        };
+        const existing = users.find((u) => u.uid === 'user-numan');
+        profile = existing
+          ? { ...existing, displayName: trimmedCustom || existing.displayName, lastSeenAt: now }
+          : {
+              uid: 'user-numan',
+              displayName: trimmedCustom || 'Numan (Owner / Admin)',
+              email: 'numan@tayyibpoultry.pk',
+              permitted: true,
+              isAdmin: true,
+              createdAt: now,
+              lastSeenAt: now,
+            };
       } else if (role === 'supervisor') {
-        profile = users.find((u) => u.uid === 'user-ashraf') ?? {
-          uid: 'user-ashraf',
-          displayName: 'Ashraf (Shed Supervisor)',
-          email: 'ashraf@tayyibpoultry.pk',
-          permitted: true,
-          createdAt: now,
-          lastSeenAt: now,
-        };
+        const existing = users.find((u) => u.uid === 'user-ashraf');
+        profile = existing
+          ? { ...existing, displayName: trimmedCustom || existing.displayName, lastSeenAt: now }
+          : {
+              uid: 'user-ashraf',
+              displayName: trimmedCustom || 'Ashraf (Shed Supervisor)',
+              email: 'ashraf@tayyibpoultry.pk',
+              permitted: true,
+              createdAt: now,
+              lastSeenAt: now,
+            };
       } else {
         const existingNew = users.find((u) => u.uid === 'user-new-staff');
-        profile = existingNew ?? {
-          uid: 'user-new-staff',
-          displayName: 'Bilal (New Shed Staff)',
-          email: 'bilal@tayyibpoultry.pk',
-          permitted: false,
-          createdAt: now,
-          lastSeenAt: now,
-        };
+        profile = existingNew
+          ? { ...existingNew, displayName: trimmedCustom || existingNew.displayName, lastSeenAt: now }
+          : {
+              uid: 'user-new-staff',
+              displayName: trimmedCustom || 'Bilal (New Shed Staff)',
+              email: 'bilal@tayyibpoultry.pk',
+              permitted: false,
+              createdAt: now,
+              lastSeenAt: now,
+            };
       }
-      setUsers((prev) => (prev.some((u) => u.uid === profile.uid) ? prev : [...prev, profile]));
+      setUsers((prev) =>
+        prev.some((u) => u.uid === profile.uid)
+          ? prev.map((u) => (u.uid === profile.uid ? profile : u))
+          : [...prev, profile]
+      );
       setAuthType('demo');
       setCurrentUser(profile);
     },
     [users]
+  );
+
+  const updateDisplayName = useCallback(
+    async (newName: string) => {
+      if (!currentUser) {
+        throw new Error('You must be signed in to update your display name.');
+      }
+      const trimmed = newName.trim();
+      if (!trimmed) {
+        throw new Error('Display name cannot be empty.');
+      }
+      const now = new Date().toISOString();
+      const updatedUser: UserProfile = {
+        ...currentUser,
+        displayName: trimmed,
+        lastSeenAt: now,
+      };
+      setCurrentUser(updatedUser);
+      setUsers((prev) =>
+        prev.some((u) => u.uid === currentUser.uid)
+          ? prev.map((u) => (u.uid === currentUser.uid ? updatedUser : u))
+          : [...prev, updatedUser]
+      );
+
+      const services = isFirebaseLive ? getFirebaseServices() : null;
+      if (services?.auth.currentUser && services.auth.currentUser.uid === currentUser.uid) {
+        try {
+          await updateDoc(doc(services.db, 'users', currentUser.uid), {
+            displayName: trimmed,
+            lastSeenAt: now,
+          });
+        } catch {
+          try {
+            await setDoc(
+              doc(services.db, 'users', currentUser.uid),
+              { ...updatedUser },
+              { merge: true }
+            );
+          } catch {
+            setHasPendingWrites(true);
+          }
+        }
+      }
+    },
+    [currentUser, isFirebaseLive]
   );
 
   const signOut = useCallback(async () => {
@@ -1108,6 +1214,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     t,
     signInWithGoogle,
     signInDemoUser,
+    updateDisplayName,
     signOut,
     unlockAdminMode,
     lockAdminMode,

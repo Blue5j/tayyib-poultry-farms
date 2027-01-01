@@ -22,26 +22,27 @@ type CompareMetric =
   | 'cumFeedBags';
 
 const FONT_MONO = "'Roboto Mono', monospace";
+const FONT_DISPLAY = "'Roboto Flex', 'Plus Jakarta Sans', system-ui, sans-serif";
+const SPRING_SPATIAL = 'var(--md-spring-spatial-fast, 260ms cubic-bezier(0.34, 1.45, 0.64, 1))';
+const SPRING_EFFECTS = 'var(--md-spring-effects-fast, 150ms cubic-bezier(0.2, 0, 0, 1))';
 
 const FLOCK_LINE_COLORS = [
   '#0D6E52', // Primary Agricultural Teal-Green
   '#1A73E8', // Enterprise Blue
   '#E37400', // Warm Amber
   '#9334E6', // Plum Purple
-  '#137333', // Fallback 5
-  '#5F6368', // Fallback 6
+  '#3A6475', // Tertiary Slate Teal
+  '#486358', // Secondary Sage
 ];
 
-const cardStyle: React.CSSProperties = {
-  backgroundColor: '#FFFFFF',
-  border: '1px solid #DADCE0',
-  borderRadius: 12,
-  boxShadow: '0 1px 2px rgba(60, 64, 67, 0.08)',
+const tonalCardStyle: React.CSSProperties = {
+  backgroundColor: 'var(--md-sys-color-surface-container-low, #F0F5F1)',
+  border: 'none',
+  borderRadius: 24,
 };
 
 const cardHeaderStyle: React.CSSProperties = {
-  padding: '16px 20px',
-  borderBottom: '1px solid #E8EAED',
+  padding: '18px 22px 12px',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
@@ -50,9 +51,10 @@ const cardHeaderStyle: React.CSSProperties = {
 };
 
 const cardTitleStyle: React.CSSProperties = {
-  fontSize: 15,
+  fontFamily: FONT_DISPLAY,
+  fontSize: 16,
   fontWeight: 600,
-  color: '#202124',
+  color: 'var(--md-sys-color-on-surface, #181D1A)',
   margin: 0,
 };
 
@@ -92,21 +94,19 @@ const CompareTooltip: React.FC<CompareTooltipProps> = ({
   return (
     <div
       style={{
-        backgroundColor: '#FFFFFF',
-        border: '1px solid #DADCE0',
-        borderRadius: 8,
-        boxShadow: '0 4px 12px rgba(60, 64, 67, 0.15)',
-        padding: '10px 12px',
+        backgroundColor: 'var(--md-sys-color-surface-container-lowest, #FFFFFF)',
+        borderRadius: 16,
+        boxShadow: '0 6px 20px rgba(13, 40, 30, 0.14)',
+        padding: '12px 14px',
         fontSize: 12,
-        color: '#202124',
-        minWidth: 220,
+        color: 'var(--md-sys-color-on-surface, #181D1A)',
+        minWidth: 225,
       }}
     >
       <div
         style={{
           ...monoStyle,
-          fontWeight: 600,
-          borderBottom: '1px solid #E8EAED',
+          fontWeight: 700,
           paddingBottom: 6,
           marginBottom: 8,
         }}
@@ -140,10 +140,17 @@ const CompareTooltip: React.FC<CompareTooltipProps> = ({
                 />
                 <span>{entry.name}</span>
               </span>
-              <span style={{ ...monoStyle, fontWeight: 600 }}>
+              <span style={{ ...monoStyle, fontWeight: 700 }}>
                 {formatMetricValue(metric, entry.value)}
                 {metrics?.date ? (
-                  <span style={{ fontSize: 10, color: '#80868B', fontWeight: 400, marginInlineStart: 6 }}>
+                  <span
+                    style={{
+                      fontSize: 10,
+                      color: 'var(--md-sys-color-on-surface-variant, #414944)',
+                      fontWeight: 400,
+                      marginInlineStart: 6,
+                    }}
+                  >
                     ({metrics.date})
                   </span>
                 ) : null}
@@ -243,30 +250,39 @@ export const CompareView: React.FC = () => {
     return (
       <section
         style={{
-          ...cardStyle,
-          padding: '44px 24px',
+          ...tonalCardStyle,
+          borderRadius: 28,
+          padding: '48px 24px',
           textAlign: 'center',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
-          gap: 12,
+          gap: 14,
         }}
       >
         <div
           style={{
-            width: 48,
-            height: 48,
-            borderRadius: 12,
-            backgroundColor: '#E6F4EF',
-            color: '#0D6E52',
+            width: 56,
+            height: 56,
+            borderRadius: 18,
+            backgroundColor: 'var(--md-sys-color-primary-container, #A7F3D0)',
+            color: 'var(--md-sys-color-on-primary-container, #002116)',
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          <GitCompare size={24} strokeWidth={1.8} />
+          <GitCompare size={26} strokeWidth={1.9} />
         </div>
-        <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, color: '#202124' }}>
+        <h2
+          style={{
+            margin: 0,
+            fontFamily: FONT_DISPLAY,
+            fontSize: 20,
+            fontWeight: 600,
+            color: 'var(--md-sys-color-on-surface, #181D1A)',
+          }}
+        >
           {language === 'ur' ? 'موازنے کے لیے ابھی کوئی فلاک موجود نہیں' : 'No flocks to compare yet'}
         </h2>
         <p
@@ -274,8 +290,8 @@ export const CompareView: React.FC = () => {
             margin: 0,
             maxWidth: 480,
             fontSize: 14,
-            lineHeight: language === 'ur' ? 1.8 : 1.6,
-            color: '#5F6368',
+            lineHeight: language === 'ur' ? 1.85 : 1.6,
+            color: 'var(--md-sys-color-on-surface-variant, #414944)',
           }}
         >
           {language === 'ur'
@@ -288,21 +304,48 @@ export const CompareView: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      {/* Header, Multi-Flock Filter Chips & Metric Segmented Pills */}
-      <section style={cardStyle}>
-        <div style={cardHeaderStyle}>
+      {/* Header, Multi-Flock Shape-Morphing Chips & Metric Switcher */}
+      <section style={{ ...tonalCardStyle, padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            gap: 12,
+            flexWrap: 'wrap',
+          }}
+        >
           <div>
-            <h2 style={{ ...cardTitleStyle, fontSize: 16 }}>{t('compareTitle')}</h2>
-            <p style={{ margin: '4px 0 0', fontSize: 13, color: '#5F6368' }}>
+            <h2 style={{ ...cardTitleStyle, fontSize: 18 }}>{t('compareTitle')}</h2>
+            <p
+              style={{
+                margin: '4px 0 0',
+                fontSize: 13,
+                color: 'var(--md-sys-color-on-surface-variant, #414944)',
+              }}
+            >
               {t('compareSubtitle')}
             </p>
           </div>
           <ExportBar mode="comparison" selectedFlockIds={selectedIds} />
         </div>
 
-        {/* Multi-Flock Filter Chips */}
-        <div style={{ padding: '14px 20px', borderBottom: '1px solid #E8EAED' }}>
-          <div style={{ fontSize: 12, fontWeight: 500, color: '#5F6368', marginBottom: 10 }}>
+        {/* Multi-Flock Filter Chips (Pill -> 12px Shape Morphing) */}
+        <div
+          style={{
+            padding: '14px 16px',
+            borderRadius: 16,
+            backgroundColor: 'var(--md-sys-color-surface-container-lowest, #FFFFFF)',
+          }}
+        >
+          <div
+            style={{
+              fontSize: 12,
+              fontWeight: 600,
+              color: 'var(--md-sys-color-on-surface-variant, #414944)',
+              marginBottom: 10,
+            }}
+          >
             {t('selectFlocksToCompare')}
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -316,15 +359,19 @@ export const CompareView: React.FC = () => {
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: 8,
-                    padding: '6px 14px',
-                    minHeight: 36,
-                    borderRadius: 9999,
-                    border: checked ? `1.5px solid ${swatch}` : '1px solid #DADCE0',
-                    backgroundColor: checked ? '#F8F9FA' : '#FFFFFF',
+                    padding: '7px 14px',
+                    minHeight: 38,
+                    borderRadius: checked ? 12 : 9999,
+                    backgroundColor: checked
+                      ? 'var(--md-sys-color-secondary-container, #CBE9DA)'
+                      : 'var(--md-sys-color-surface-container-high, #E2EAE4)',
+                    color: checked
+                      ? 'var(--md-sys-color-on-secondary-container, #052017)'
+                      : 'var(--md-sys-color-on-surface, #181D1A)',
                     cursor: 'pointer',
                     fontSize: 13,
-                    color: '#202124',
-                    transition: 'border-color 150ms ease, background-color 150ms ease',
+                    fontWeight: checked ? 700 : 500,
+                    transition: `border-radius ${SPRING_SPATIAL}, background-color ${SPRING_EFFECTS}`,
                   }}
                 >
                   <input
@@ -343,16 +390,24 @@ export const CompareView: React.FC = () => {
                       flexShrink: 0,
                     }}
                   />
-                  <span style={{ ...monoStyle, fontWeight: 600 }}>{flock.flockNumber}</span>
-                  <span style={{ color: '#5F6368', fontSize: 12 }}>{flock.shedName}</span>
+                  <span style={monoStyle}>{flock.flockNumber}</span>
+                  <span style={{ color: 'var(--md-sys-color-on-surface-variant, #414944)', fontSize: 12, fontWeight: 500 }}>
+                    {flock.shedName}
+                  </span>
                   <span
                     style={{
                       fontSize: 11,
                       fontWeight: 600,
                       padding: '2px 8px',
                       borderRadius: 9999,
-                      color: flock.status === 'active' ? '#137333' : '#5F6368',
-                      backgroundColor: flock.status === 'active' ? '#E6F4EA' : '#F1F3F4',
+                      color:
+                        flock.status === 'active'
+                          ? 'var(--md-sys-color-on-primary-container, #002116)'
+                          : 'var(--md-sys-color-on-surface-variant, #414944)',
+                      backgroundColor:
+                        flock.status === 'active'
+                          ? 'var(--md-sys-color-primary-container, #A7F3D0)'
+                          : 'var(--md-sys-color-surface-container-lowest, #FFFFFF)',
                     }}
                   >
                     {flock.status === 'active' ? t('statusActive') : t('statusClosed')}
@@ -363,86 +418,85 @@ export const CompareView: React.FC = () => {
           </div>
         </div>
 
-        {/* Segmented Metric Toggle Pills */}
-        <div
-          className="no-print"
-          style={{
-            padding: '12px 20px',
-            backgroundColor: '#F8F9FA',
-            borderBottomLeftRadius: 12,
-            borderBottomRightRadius: 12,
-          }}
-        >
-          <div
-            style={{
-              display: 'inline-flex',
-              flexWrap: 'wrap',
-              gap: 4,
-              padding: 4,
-              backgroundColor: '#E8EAED',
-              borderRadius: 9999,
-            }}
-          >
-            {metricOptions.map((opt) => {
-              const active = metric === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setMetric(opt.id)}
-                  style={{
-                    padding: '7px 14px',
-                    fontSize: 12.5,
-                    fontWeight: active ? 600 : 500,
-                    border: 'none',
-                    borderRadius: 9999,
-                    cursor: 'pointer',
-                    backgroundColor: active ? '#FFFFFF' : 'transparent',
-                    color: active ? '#0D6E52' : '#5F6368',
-                    boxShadow: active ? '0 1px 2px rgba(60, 64, 67, 0.14)' : 'none',
-                  }}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
+        {/* Shape-Morphing Metric Toggle Chips */}
+        <div className="no-print" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {metricOptions.map((opt) => {
+            const active = metric === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setMetric(opt.id)}
+                style={{
+                  padding: '8px 16px',
+                  fontSize: 13,
+                  fontWeight: active ? 700 : 500,
+                  border: 'none',
+                  borderRadius: active ? 12 : 9999,
+                  cursor: 'pointer',
+                  backgroundColor: active
+                    ? 'var(--md-sys-color-primary-container, #A7F3D0)'
+                    : 'var(--md-sys-color-surface-container-high, #E2EAE4)',
+                  color: active
+                    ? 'var(--md-sys-color-on-primary-container, #002116)'
+                    : 'var(--md-sys-color-on-surface-variant, #414944)',
+                  transition: `border-radius ${SPRING_SPATIAL}, background-color ${SPRING_EFFECTS}`,
+                }}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
         </div>
       </section>
 
       {/* Age-Based Comparison LineChart */}
-      <section style={cardStyle}>
+      <section style={{ ...tonalCardStyle, paddingBottom: 14 }}>
         <div style={cardHeaderStyle}>
           <h3 style={cardTitleStyle}>{activeMetricMeta.label}</h3>
-          <span style={{ ...monoStyle, fontSize: 12, color: '#5F6368' }}>
+          <span style={{ ...monoStyle, fontSize: 12, color: 'var(--md-sys-color-on-surface-variant, #414944)' }}>
             {language === 'ur' ? 'عمر کے دن (Day 1 → N)' : 'Aligned by Flock Age (Day 1 → N)'}
           </span>
         </div>
 
-        <div style={{ padding: '18px 16px 14px 6px', height: 330, direction: 'ltr' }}>
+        <div
+          style={{
+            margin: '0 14px',
+            padding: '16px 14px 10px 6px',
+            height: 325,
+            direction: 'ltr',
+            backgroundColor: 'var(--md-sys-color-surface-container-lowest, #FFFFFF)',
+            borderRadius: 16,
+          }}
+        >
           {chartData.length === 0 ? (
-            <div style={{ padding: 24, textAlign: 'center', fontSize: 13, color: '#5F6368' }}>
+            <div
+              style={{
+                padding: 24,
+                textAlign: 'center',
+                fontSize: 13,
+                color: 'var(--md-sys-color-on-surface-variant, #414944)',
+              }}
+            >
               {t('noLogsYet')}
             </div>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData} margin={{ top: 8, right: 16, bottom: 4, left: 4 }}>
-                <CartesianGrid stroke="#E8EAED" strokeDasharray="3 3" vertical={false} />
+                <CartesianGrid stroke="#DAE4DD" strokeDasharray="3 3" vertical={false} />
                 <XAxis
                   dataKey="dayLabel"
-                  tick={{ fill: '#5F6368', fontSize: 11, fontFamily: FONT_MONO }}
+                  tick={{ fill: '#414944', fontSize: 11, fontFamily: FONT_MONO }}
                   axisLine={false}
                   tickLine={false}
                 />
                 <YAxis
-                  tick={{ fill: '#5F6368', fontSize: 11, fontFamily: FONT_MONO }}
+                  tick={{ fill: '#414944', fontSize: 11, fontFamily: FONT_MONO }}
                   axisLine={false}
                   tickLine={false}
                   width={48}
                 />
-                <Tooltip
-                  content={<CompareTooltip metric={metric} dayLabel={t('dayLabel')} />}
-                />
+                <Tooltip content={<CompareTooltip metric={metric} dayLabel={t('dayLabel')} />} />
                 <Legend wrapperStyle={{ fontSize: 12, paddingTop: 6 }} />
                 {selectedFlocks.map((flock) => (
                   <Line
@@ -463,8 +517,8 @@ export const CompareView: React.FC = () => {
         </div>
       </section>
 
-      {/* Google-Sheets-Style 9-Column Summary Comparison Table */}
-      <section style={{ ...cardStyle, overflow: 'hidden' }}>
+      {/* Tonal 9-Column Summary Comparison Table */}
+      <section style={{ ...tonalCardStyle, paddingBottom: 14 }}>
         <div style={cardHeaderStyle}>
           <h3 style={cardTitleStyle}>
             {language === 'ur' ? 'فلاک کارکردگی کا خلاصہ جدول' : 'Flock performance summary'}
@@ -473,17 +527,25 @@ export const CompareView: React.FC = () => {
             style={{
               ...monoStyle,
               fontSize: 12,
-              color: '#5F6368',
-              padding: '3px 10px',
+              fontWeight: 600,
+              color: 'var(--md-sys-color-on-surface-variant, #414944)',
+              padding: '4px 12px',
               borderRadius: 9999,
-              backgroundColor: '#F1F3F4',
+              backgroundColor: 'var(--md-sys-color-surface-container-high, #E2EAE4)',
             }}
           >
             {summaries.length} {language === 'ur' ? 'فلاکس' : 'flocks'}
           </span>
         </div>
 
-        <div style={{ width: '100%', overflowX: 'auto' }}>
+        <div
+          style={{
+            margin: '0 14px',
+            borderRadius: 16,
+            backgroundColor: 'var(--md-sys-color-surface-container-lowest, #FFFFFF)',
+            overflowX: 'auto',
+          }}
+        >
           <table
             style={{
               width: '100%',
@@ -493,7 +555,7 @@ export const CompareView: React.FC = () => {
             }}
           >
             <thead>
-              <tr style={{ backgroundColor: '#F8F9FA', borderBottom: '1px solid #DADCE0' }}>
+              <tr style={{ backgroundColor: 'var(--md-sys-color-surface-container, #E9F0EA)' }}>
                 <th style={thStyle}>{t('colFlock')}</th>
                 <th style={thStyle}>{t('colStatus')}</th>
                 <th style={{ ...thStyle, textAlign: 'end' }}>{t('colBirdsPlaced')}</th>
@@ -506,14 +568,16 @@ export const CompareView: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {summaries.map((s) => {
+              {summaries.map((s, idx) => {
                 const swatch = colorMap[s.flock.id];
                 return (
                   <tr
                     key={s.flock.id}
                     style={{
-                      borderBottom: '1px solid #E8EAED',
-                      backgroundColor: '#FFFFFF',
+                      borderBottom:
+                        idx < summaries.length - 1
+                          ? '1px solid var(--md-sys-color-surface-container, #E9F0EA)'
+                          : 'none',
                     }}
                   >
                     <td style={tdStyle}>
@@ -529,10 +593,16 @@ export const CompareView: React.FC = () => {
                           }}
                         />
                         <div>
-                          <div style={{ ...monoStyle, fontWeight: 600, color: '#202124' }}>
+                          <div
+                            style={{
+                              ...monoStyle,
+                              fontWeight: 600,
+                              color: 'var(--md-sys-color-on-surface, #181D1A)',
+                            }}
+                          >
                             {s.flock.flockNumber}
                           </div>
-                          <div style={{ fontSize: 11.5, color: '#5F6368' }}>
+                          <div style={{ fontSize: 11.5, color: 'var(--md-sys-color-on-surface-variant, #414944)' }}>
                             {s.flock.shedName} · {s.flock.breed}
                           </div>
                         </div>
@@ -547,49 +617,94 @@ export const CompareView: React.FC = () => {
                           fontWeight: 600,
                           borderRadius: 9999,
                           backgroundColor:
-                            s.flock.status === 'active' ? '#E6F4EA' : '#F1F3F4',
-                          color: s.flock.status === 'active' ? '#137333' : '#5F6368',
+                            s.flock.status === 'active'
+                              ? 'var(--md-sys-color-primary-container, #A7F3D0)'
+                              : 'var(--md-sys-color-surface-container-high, #E2EAE4)',
+                          color:
+                            s.flock.status === 'active'
+                              ? 'var(--md-sys-color-on-primary-container, #002116)'
+                              : 'var(--md-sys-color-on-surface-variant, #414944)',
                         }}
                       >
                         {s.flock.status === 'active' ? t('statusActive') : t('statusClosed')}
                       </span>
                     </td>
 
-                    <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end', color: '#202124' }}>
+                    <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end', color: 'var(--md-sys-color-on-surface, #181D1A)' }}>
                       {s.flock.initialBirdCount.toLocaleString()}
                     </td>
 
-                    <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end', color: '#202124' }}>
+                    <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end', color: 'var(--md-sys-color-on-surface, #181D1A)' }}>
                       <div>
                         {s.loggedDays} / {s.expectedDays}
                       </div>
-                      <div style={{ fontSize: 11, color: '#5F6368' }}>
+                      <div style={{ fontSize: 11, color: 'var(--md-sys-color-on-surface-variant, #414944)' }}>
                         {s.dataCompletenessPct}% {t('completeness')}
                       </div>
                     </td>
 
-                    <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end', color: '#137333', fontWeight: 600 }}>
+                    <td
+                      style={{
+                        ...tdStyle,
+                        ...monoStyle,
+                        textAlign: 'end',
+                        color: 'var(--md-sys-color-primary, #0D6E52)',
+                        fontWeight: 700,
+                      }}
+                    >
                       <div>
                         {s.cumulativeFeedBags} {t('bagsShort')}
                       </div>
-                      <div style={{ fontSize: 11, fontWeight: 500, color: '#5F6368' }}>
+                      <div style={{ fontSize: 11, fontWeight: 500, color: 'var(--md-sys-color-on-surface-variant, #414944)' }}>
                         {s.cumulativeFeedKg.toLocaleString()} {t('kgShort')}
                       </div>
                     </td>
 
-                    <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end', fontWeight: 600, color: '#202124' }}>
+                    <td
+                      style={{
+                        ...tdStyle,
+                        ...monoStyle,
+                        textAlign: 'end',
+                        fontWeight: 600,
+                        color: 'var(--md-sys-color-on-surface, #181D1A)',
+                      }}
+                    >
                       {s.feedPerBirdKg.toFixed(3)} {t('kgShort')}
                     </td>
 
-                    <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end', color: '#C5221F', fontWeight: 600 }}>
+                    <td
+                      style={{
+                        ...tdStyle,
+                        ...monoStyle,
+                        textAlign: 'end',
+                        color: 'var(--md-sys-color-error, #BA1A1A)',
+                        fontWeight: 700,
+                      }}
+                    >
                       {s.cumulativeMortality.toLocaleString()}
                     </td>
 
-                    <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end', color: '#C5221F', fontWeight: 600 }}>
+                    <td
+                      style={{
+                        ...tdStyle,
+                        ...monoStyle,
+                        textAlign: 'end',
+                        color: 'var(--md-sys-color-error, #BA1A1A)',
+                        fontWeight: 700,
+                      }}
+                    >
                       {s.cumulativeMortalityPct}%
                     </td>
 
-                    <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end', fontWeight: 600, color: '#202124' }}>
+                    <td
+                      style={{
+                        ...tdStyle,
+                        ...monoStyle,
+                        textAlign: 'end',
+                        fontWeight: 600,
+                        color: 'var(--md-sys-color-on-surface, #181D1A)',
+                      }}
+                    >
                       {s.remainingBirds.toLocaleString()}
                     </td>
                   </tr>
@@ -604,16 +719,16 @@ export const CompareView: React.FC = () => {
 };
 
 const thStyle: React.CSSProperties = {
-  padding: '11px 14px',
+  padding: '12px 14px',
   textAlign: 'start',
   fontSize: 12,
   fontWeight: 600,
-  color: '#5F6368',
+  color: 'var(--md-sys-color-on-surface-variant, #414944)',
   whiteSpace: 'nowrap',
 };
 
 const tdStyle: React.CSSProperties = {
-  padding: '12px 14px',
+  padding: '13px 14px',
   verticalAlign: 'middle',
 };
 

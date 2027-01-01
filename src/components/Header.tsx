@@ -1,29 +1,89 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   BookOpen,
+  CheckCircle2,
   ClipboardEdit,
   GitCompare,
   Globe,
   Lock,
   LogOut,
+  Pencil,
   ShieldCheck,
   Unlock,
+  X,
 } from 'lucide-react';
 import { useFarmStore } from '../lib/store';
 import type { TabId } from '../types';
 
-interface HeaderProps {
+interface NavProps {
   activeTab: TabId;
   onSelectTab: (tab: TabId) => void;
+}
+
+export const AppNavigation: React.FC<NavProps> = ({ activeTab, onSelectTab }) => {
+  const { t, pendingQueueCount } = useFarmStore();
+
+  const tabs: Array<{ id: TabId; label: string; icon: React.ReactNode; badge?: number }> = [
+    { id: 'daily-log', label: t('tabDailyLog'), icon: <ClipboardEdit size={20} /> },
+    { id: 'register', label: t('tabRegister'), icon: <BookOpen size={20} /> },
+    { id: 'dashboard', label: t('tabDashboard'), icon: <BarChart3 size={20} /> },
+    { id: 'compare', label: t('tabCompare'), icon: <GitCompare size={20} /> },
+    {
+      id: 'admin',
+      label: t('tabAdmin'),
+      icon: <ShieldCheck size={20} />,
+      badge: pendingQueueCount > 0 ? pendingQueueCount : undefined,
+    },
+  ];
+
+  const renderDestinations = () =>
+    tabs.map((tab) => {
+      const active = activeTab === tab.id;
+      return (
+        <button
+          key={tab.id}
+          type="button"
+          className={`m3-nav-dest ${active ? 'm3-nav-dest-active' : ''}`}
+          onClick={() => onSelectTab(tab.id)}
+          aria-current={active ? 'page' : undefined}
+        >
+          <span className="m3-nav-indicator">
+            {tab.icon}
+            {tab.badge !== undefined && (
+              <span className="m3-nav-badge" aria-label={`${tab.badge} pending`}>
+                {tab.badge}
+              </span>
+            )}
+          </span>
+          <span className="m3-nav-label">{tab.label}</span>
+        </button>
+      );
+    });
+
+  return (
+    <>
+      {/* Desktop Material 3 Navigation Rail (>= 900px) */}
+      <aside className="m3-nav-rail no-print" aria-label="Primary Navigation Rail">
+        <div className="m3-rail-brand" title="Tayyib Poultry Farms">
+          TPF
+        </div>
+        <nav className="m3-rail-items">{renderDestinations()}</nav>
+      </aside>
+
+      {/* Mobile Material 3 Bottom Navigation Bar (< 900px) */}
+      <nav className="m3-bottom-nav no-print" aria-label="Mobile Navigation Bar">
+        {renderDestinations()}
+      </nav>
+    </>
+  );
+};
+
+interface HeaderProps {
   onRequestAdminUnlock: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({
-  activeTab,
-  onSelectTab,
-  onRequestAdminUnlock,
-}) => {
+export const Header: React.FC<HeaderProps> = ({ onRequestAdminUnlock }) => {
   const {
     currentUser,
     isAdminMode,
@@ -33,9 +93,22 @@ export const Header: React.FC<HeaderProps> = ({
     toggleLanguage,
     t,
     signOut,
-    pendingQueueCount,
     settings,
+    updateDisplayName,
   } = useFarmStore();
+
+  const [showNameModal, setShowNameModal] = useState(false);
+  const [nameDraft, setNameDraft] = useState('');
+  const [savingName, setSavingName] = useState(false);
+  const [nameSavedBanner, setNameSavedBanner] = useState('');
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (showNameModal) {
+      setNameDraft(currentUser?.displayName ?? '');
+      setTimeout(() => nameInputRef.current?.focus(), 30);
+    }
+  }, [showNameModal, currentUser?.displayName]);
 
   const syncLabel =
     syncStatus === 'synced'
@@ -44,117 +117,181 @@ export const Header: React.FC<HeaderProps> = ({
       ? t('syncPending')
       : t('syncOffline');
 
-  const tabs: Array<{ id: TabId; label: string; icon: React.ReactNode; badge?: number }> = [
-    { id: 'daily-log', label: t('tabDailyLog'), icon: <ClipboardEdit size={16} /> },
-    { id: 'register', label: t('tabRegister'), icon: <BookOpen size={16} /> },
-    { id: 'dashboard', label: t('tabDashboard'), icon: <BarChart3 size={16} /> },
-    { id: 'compare', label: t('tabCompare'), icon: <GitCompare size={16} /> },
-    {
-      id: 'admin',
-      label: t('tabAdmin'),
-      icon: <ShieldCheck size={16} />,
-      badge: pendingQueueCount > 0 ? pendingQueueCount : undefined,
-    },
-  ];
-
   const farmTitle = language === 'ur' ? settings.farmNameUr : settings.farmName;
   const farmLoc = language === 'ur' ? settings.locationUr : settings.location;
   const userInitial = (currentUser?.displayName || 'U').trim().charAt(0).toUpperCase();
 
+  const handleSaveDisplayName = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = nameDraft.trim();
+    if (!trimmed) return;
+    setSavingName(true);
+    try {
+      await updateDisplayName(trimmed);
+      setShowNameModal(false);
+      setNameSavedBanner(t('nameUpdatedSuccess'));
+      setTimeout(() => setNameSavedBanner(''), 3500);
+    } finally {
+      setSavingName(false);
+    }
+  };
+
   return (
-    <header className="app-header no-print">
-      <div className="top-header-inner">
-        <div className="brand-block">
-          <div className="brand-stamp" aria-hidden="true">
-            TPF
+    <>
+      <header className="m3-top-bar no-print">
+        <div className="m3-top-bar-inner">
+          <div className="brand-block">
+            <div className="brand-stamp-mobile" aria-hidden="true">
+              TPF
+            </div>
+            <div>
+              <h1 className="brand-title">
+                {farmTitle} · {farmLoc}
+              </h1>
+              <div className="brand-sub">{t('appSubtitle')}</div>
+            </div>
           </div>
-          <div>
-            <h1 className="brand-title">
-              {farmTitle} · {farmLoc}
-            </h1>
-            <div className="brand-sub">{t('appSubtitle')}</div>
+
+          <div className="header-controls">
+            <span className={`sync-pill sync-pill-${syncStatus}`} title={`Sync: ${syncLabel}`}>
+              <span className={`sync-dot sync-dot-${syncStatus}`} />
+              <span>{syncLabel}</span>
+            </span>
+
+            <button
+              type="button"
+              className="hdr-pill"
+              onClick={toggleLanguage}
+              aria-label="Toggle Language"
+            >
+              <Globe size={14} />
+              <span>{t('languageToggle')}</span>
+            </button>
+
+            <button
+              type="button"
+              className={`hdr-pill ${isAdminMode ? 'hdr-pill-admin-on' : ''}`}
+              onClick={() => {
+                if (isAdminMode) {
+                  lockAdminMode();
+                } else {
+                  onRequestAdminUnlock();
+                }
+              }}
+            >
+              {isAdminMode ? <Unlock size={14} /> : <Lock size={14} />}
+              <span>{isAdminMode ? t('adminOn') : t('adminOff')}</span>
+            </button>
+
+            {currentUser && (
+              <>
+                <button
+                  type="button"
+                  className="user-profile-pill"
+                  onClick={() => setShowNameModal(true)}
+                  title={t('editDisplayName')}
+                  aria-label={t('editDisplayName')}
+                >
+                  <span className="user-avatar" aria-hidden="true">
+                    {userInitial}
+                  </span>
+                  <span>{currentUser.displayName}</span>
+                  <Pencil size={12} style={{ opacity: 0.75 }} />
+                </button>
+
+                <button
+                  type="button"
+                  className="hdr-pill"
+                  onClick={() => void signOut()}
+                  title={t('signOut')}
+                  aria-label={t('signOut')}
+                >
+                  <LogOut size={14} />
+                  <span>{t('signOut')}</span>
+                </button>
+              </>
+            )}
           </div>
         </div>
 
-        <div className="header-controls">
-          <span className={`sync-pill sync-pill-${syncStatus}`} title={`Sync: ${syncLabel}`}>
-            <span className={`sync-dot sync-dot-${syncStatus}`} />
-            <span>{syncLabel}</span>
-          </span>
+        {nameSavedBanner && (
+          <div style={{ maxWidth: 1280, margin: '0 auto', padding: '0 24px 8px' }}>
+            <div className="notice-box notice-feed" role="status" style={{ marginBottom: 0, padding: '8px 14px' }}>
+              <CheckCircle2 size={15} />
+              <span>{nameSavedBanner}</span>
+            </div>
+          </div>
+        )}
+      </header>
 
-          <button
-            type="button"
-            className="hdr-pill"
-            onClick={toggleLanguage}
-            aria-label="Toggle Language"
-          >
-            <Globe size={14} />
-            <span>{t('languageToggle')}</span>
-          </button>
-
-          <button
-            type="button"
-            className={`hdr-pill ${isAdminMode ? 'hdr-pill-admin-on' : ''}`}
-            onClick={() => {
-              if (isAdminMode) {
-                lockAdminMode();
-              } else {
-                onRequestAdminUnlock();
-              }
-            }}
-          >
-            {isAdminMode ? <Unlock size={14} /> : <Lock size={14} />}
-            <span>{isAdminMode ? t('adminOn') : t('adminOff')}</span>
-          </button>
-
-          {currentUser && (
-            <div className="user-chip">
-              <span className="user-avatar" aria-hidden="true">
-                {userInitial}
-              </span>
-              <span style={{ fontWeight: 500, color: 'var(--ink)' }}>
-                {currentUser.displayName}
-              </span>
+      {/* Edit Display Name M3 Expressive Dialog */}
+      {showNameModal && (
+        <div
+          className="modal-backdrop no-print"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-display-name-title"
+        >
+          <div className="modal-box">
+            <div className="modal-head">
+              <div
+                style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 700, fontSize: 17 }}
+                id="edit-display-name-title"
+              >
+                <span className="user-avatar" style={{ width: 34, height: 34, fontSize: 14 }}>
+                  {userInitial}
+                </span>
+                <span>{t('editDisplayName')}</span>
+              </div>
               <button
                 type="button"
-                className="hdr-pill"
-                onClick={() => void signOut()}
-                title={t('signOut')}
-                aria-label={t('signOut')}
-                style={{ minHeight: 30, padding: '4px 10px' }}
+                className="modal-close-btn"
+                onClick={() => setShowNameModal(false)}
+                aria-label={t('cancel')}
               >
-                <LogOut size={13} />
-                <span>{t('signOut')}</span>
+                <X size={18} />
               </button>
             </div>
-          )}
-        </div>
-      </div>
 
-      <nav className="tab-bar" aria-label="Primary Navigation">
-        <div className="tab-bar-inner">
-          {tabs.map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                className={`tab-btn ${active ? 'tab-btn-active' : ''}`}
-                onClick={() => onSelectTab(tab.id)}
-                aria-current={active ? 'page' : undefined}
-              >
-                {tab.icon}
-                <span>{tab.label}</span>
-                {tab.badge !== undefined && (
-                  <span className="tab-badge" aria-label={`${tab.badge} pending`}>
-                    {tab.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+            <form className="modal-body" onSubmit={handleSaveDisplayName}>
+              <div className="field">
+                <label className="field-label" htmlFor="edit-display-name-input">
+                  {t('displayNameLabel')}
+                </label>
+                <input
+                  ref={nameInputRef}
+                  id="edit-display-name-input"
+                  type="text"
+                  className="field-input"
+                  value={nameDraft}
+                  onChange={(e) => setNameDraft(e.target.value)}
+                  placeholder={t('displayNamePlaceholder')}
+                  maxLength={60}
+                  required
+                />
+              </div>
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setShowNameModal(false)}
+                  disabled={savingName}
+                >
+                  {t('cancel')}
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-sm btn-primary"
+                  disabled={savingName || !nameDraft.trim()}
+                >
+                  {t('saveNameBtn')}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
-      </nav>
-    </header>
+      )}
+    </>
   );
 };

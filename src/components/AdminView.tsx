@@ -26,6 +26,7 @@ import type {
   Flock,
   MortalityColumnLabels,
 } from '../types';
+import { ExportBar } from './ExportBar';
 
 interface AdminViewProps {
   onRequestAdminUnlock: () => void;
@@ -167,6 +168,8 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
     }
   );
   const [fbMsg, setFbMsg] = useState('');
+  const [firebaseEditUnlocked, setFirebaseEditUnlocked] = useState(false);
+  const [pendingFirebaseAction, setPendingFirebaseAction] = useState<'save' | 'clear' | null>(null);
 
   if (!isAdminMode) {
     return (
@@ -267,15 +270,27 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
       setFbMsg('API Key and Project ID are required.');
       return;
     }
-    updateFirebaseConfig({
-      apiKey: fbCfg.apiKey.trim(),
-      authDomain: fbCfg.authDomain.trim() || `${fbCfg.projectId.trim()}.firebaseapp.com`,
-      projectId: fbCfg.projectId.trim(),
-      storageBucket: fbCfg.storageBucket.trim() || `${fbCfg.projectId.trim()}.appspot.com`,
-      messagingSenderId: fbCfg.messagingSenderId.trim(),
-      appId: fbCfg.appId.trim(),
-    });
-    setFbMsg('Firebase config saved. Reload or sign in with Google to sync.');
+    setPendingFirebaseAction('save');
+  };
+
+  const handleConfirmFirebaseAction = () => {
+    if (pendingFirebaseAction === 'save') {
+      updateFirebaseConfig({
+        apiKey: fbCfg.apiKey.trim(),
+        authDomain: fbCfg.authDomain.trim() || `${fbCfg.projectId.trim()}.firebaseapp.com`,
+        projectId: fbCfg.projectId.trim(),
+        storageBucket: fbCfg.storageBucket.trim() || `${fbCfg.projectId.trim()}.appspot.com`,
+        messagingSenderId: fbCfg.messagingSenderId.trim(),
+        appId: fbCfg.appId.trim(),
+      });
+      setFbMsg('Firebase config saved. Reload or sign in with Google to sync.');
+      setFirebaseEditUnlocked(false);
+    } else if (pendingFirebaseAction === 'clear') {
+      updateFirebaseConfig(null);
+      setFbMsg('Cleared Firebase config. Running in local demo mode.');
+      setFirebaseEditUnlocked(false);
+    }
+    setPendingFirebaseAction(null);
   };
 
   return (
@@ -543,17 +558,25 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
                       )}
                     </td>
                     <td>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-danger btn-pill"
-                        onClick={() => {
-                          setDeleteReason('');
-                          setDeleteTarget({ log, flock });
-                        }}
-                      >
-                        <Trash2 size={14} />
-                        <span>{t('deleteLogBtn')}</span>
-                      </button>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        <ExportBar
+                          mode="single-log"
+                          flockId={flock.id}
+                          logId={log.id}
+                          compact
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-danger btn-pill"
+                          onClick={() => {
+                            setDeleteReason('');
+                            setDeleteTarget({ log, flock });
+                          }}
+                        >
+                          <Trash2 size={14} />
+                          <span>{t('deleteLogBtn')}</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -843,19 +866,35 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
         </div>
       </form>
 
-      {/* 5. FIREBASE CONFIGURATION */}
-      <form className="ledger-panel" onSubmit={handleSaveFirebase}>
-        <div className="ledger-panel-header">
-          <h2 className="ledger-panel-title">
-            <Database size={16} />
-            <span>{t('firebaseConfigTitle')}</span>
-          </h2>
+      {/* 5. FIREBASE CONFIGURATION — DANGER ZONE */}
+      <form className="danger-zone-panel" onSubmit={handleSaveFirebase}>
+        <div className="danger-zone-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <AlertTriangle size={20} />
+            <div>
+              <h2 className="ledger-panel-title" style={{ color: 'var(--md-sys-color-on-error-container)', fontSize: 16 }}>
+                <span>{t('dangerZoneTitle')}</span>
+              </h2>
+              <div style={{ fontSize: 12, opacity: 0.9 }}>
+                {t('firebaseConfigTitle')}
+              </div>
+            </div>
+          </div>
           <span className={`badge ${isFirebaseLive ? 'badge-feed' : 'badge-warn'}`}>
             {isFirebaseLive ? t('firebaseConnected') : t('firebaseNotConfigured')}
           </span>
         </div>
-        <div className="ledger-panel-body">
-          <div className="field-grid-3" style={{ marginBottom: 12 }}>
+
+        <div className="ledger-panel-body" style={{ paddingTop: 18 }}>
+          <div className="notice-box notice-mort" style={{ marginBottom: 16 }}>
+            <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+            <div>
+              <div style={{ fontWeight: 700 }}>{t('dangerZoneTitle')}</div>
+              <div style={{ marginTop: 2 }}>{t('dangerZoneWarning')}</div>
+            </div>
+          </div>
+
+          <div className="field-grid-3" style={{ marginBottom: 14 }}>
             <div className="field">
               <label className="field-label">apiKey</label>
               <input
@@ -863,6 +902,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
                 value={fbCfg.apiKey}
                 onChange={(e) => setFbCfg({ ...fbCfg, apiKey: e.target.value })}
                 placeholder="AIzaSy..."
+                disabled={!firebaseEditUnlocked}
               />
             </div>
             <div className="field">
@@ -872,6 +912,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
                 value={fbCfg.projectId}
                 onChange={(e) => setFbCfg({ ...fbCfg, projectId: e.target.value })}
                 placeholder="tayyib-poultry-farms"
+                disabled={!firebaseEditUnlocked}
               />
             </div>
             <div className="field">
@@ -881,6 +922,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
                 value={fbCfg.authDomain}
                 onChange={(e) => setFbCfg({ ...fbCfg, authDomain: e.target.value })}
                 placeholder="project.firebaseapp.com"
+                disabled={!firebaseEditUnlocked}
               />
             </div>
             <div className="field">
@@ -889,6 +931,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
                 className="field-input mono"
                 value={fbCfg.storageBucket}
                 onChange={(e) => setFbCfg({ ...fbCfg, storageBucket: e.target.value })}
+                disabled={!firebaseEditUnlocked}
               />
             </div>
             <div className="field">
@@ -897,6 +940,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
                 className="field-input mono"
                 value={fbCfg.messagingSenderId}
                 onChange={(e) => setFbCfg({ ...fbCfg, messagingSenderId: e.target.value })}
+                disabled={!firebaseEditUnlocked}
               />
             </div>
             <div className="field">
@@ -905,25 +949,43 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
                 className="field-input mono"
                 value={fbCfg.appId}
                 onChange={(e) => setFbCfg({ ...fbCfg, appId: e.target.value })}
+                disabled={!firebaseEditUnlocked}
               />
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <button type="submit" className="btn btn-sm btn-primary btn-pill">
-              {t('saveFirebaseConfig')}
-            </button>
-            {isFirebaseLive && (
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+            {!firebaseEditUnlocked ? (
               <button
                 type="button"
-                className="btn btn-sm btn-pill"
-                onClick={() => {
-                  updateFirebaseConfig(null);
-                  setFbMsg('Cleared Firebase config. Running in local demo mode.');
-                }}
+                className="btn btn-sm btn-danger"
+                onClick={() => setFirebaseEditUnlocked(true)}
               >
-                {t('clearFirebaseConfig')}
+                <Database size={14} />
+                <span>{t('unlockFirebaseEditBtn')}</span>
               </button>
+            ) : (
+              <>
+                <button type="submit" className="btn btn-sm btn-danger-solid">
+                  {t('saveFirebaseConfig')}
+                </button>
+                {isFirebaseLive && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-danger"
+                    onClick={() => setPendingFirebaseAction('clear')}
+                  >
+                    {t('clearFirebaseConfig')}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setFirebaseEditUnlocked(false)}
+                >
+                  {t('cancel')}
+                </button>
+              </>
             )}
             {fbMsg && <span className="badge badge-neutral">{fbMsg}</span>}
           </div>
@@ -1257,6 +1319,75 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* FIREBASE DANGER ZONE CONFIRMATION MODAL */}
+      {pendingFirebaseAction && (
+        <div
+          className="modal-backdrop no-print"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="firebase-danger-confirm-title"
+        >
+          <div className="modal-box" style={{ border: '2px solid var(--md-sys-color-error)' }}>
+            <div className="modal-head">
+              <div
+                style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 700, fontSize: 16 }}
+                id="firebase-danger-confirm-title"
+              >
+                <span
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: '50%',
+                    backgroundColor: 'var(--md-sys-color-error-container)',
+                    color: 'var(--md-sys-color-on-error-container)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <AlertTriangle size={16} />
+                </span>
+                <span>{t('confirmFirebaseEditTitle')}</span>
+              </div>
+              <button
+                type="button"
+                className="modal-close-btn"
+                onClick={() => setPendingFirebaseAction(null)}
+                aria-label={t('cancel')}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="modal-body">
+              <div className="notice-box notice-mort">
+                <span>
+                  {pendingFirebaseAction === 'save'
+                    ? t('confirmFirebaseEditPrompt')
+                    : t('confirmFirebaseClearPrompt')}
+                </span>
+              </div>
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setPendingFirebaseAction(null)}
+                >
+                  {t('cancel')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-danger-solid"
+                  onClick={handleConfirmFirebaseAction}
+                >
+                  {pendingFirebaseAction === 'save'
+                    ? t('saveFirebaseConfig')
+                    : t('clearFirebaseConfig')}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
