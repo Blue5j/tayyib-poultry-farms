@@ -2,11 +2,13 @@ import React, { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
+  Bell,
   CheckCircle2,
   ChevronDown,
   Database,
   History,
   Lock,
+  MessageCircle,
   Plus,
   RotateCcw,
   Save,
@@ -57,6 +59,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
     deleteFlock,
     updateSettings,
     updateFirebaseConfig,
+    discussInChat,
   } = useFarmStore();
 
   // Delete Flock modal state
@@ -208,6 +211,9 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
   // Progressive disclosure accordions for secondary / rare Admin configs
   const [openEmployees, setOpenEmployees] = useState(false);
   const [openRules, setOpenRules] = useState(false);
+  const [openNotifications, setOpenNotifications] = useState(false);
+  const [vapidDraft, setVapidDraft] = useState(settings.fcmVapidKey ?? '');
+  const [vapidSavedMsg, setVapidSavedMsg] = useState('');
   const [openFirebase, setOpenFirebase] = useState(false);
   const [openAudit, setOpenAudit] = useState(false);
 
@@ -641,6 +647,24 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
                         />
                         <button
                           type="button"
+                          className="btn btn-sm btn-tonal btn-pill"
+                          style={{ paddingInline: 10 }}
+                          onClick={() =>
+                            discussInChat({
+                              type: 'log',
+                              flockId: flock.id,
+                              logId: log.id,
+                              date: log.date,
+                              label: `${flock.flockNumber} · Day ${log.flockAgeDay} (${log.date})`,
+                            })
+                          }
+                          title={t('chatDiscussInChat')}
+                          aria-label={t('chatDiscussInChat')}
+                        >
+                          <MessageCircle size={14} />
+                        </button>
+                        <button
+                          type="button"
                           className="btn btn-sm btn-danger btn-pill"
                           onClick={() => {
                             setDeleteReason('');
@@ -983,6 +1007,64 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
             )}
           </div>
         </form>
+        )}
+      </div>
+
+      {/* 4b. PUSH NOTIFICATIONS (FCM VAPID KEY) COLLAPSIBLE ACCORDION */}
+      <div className="accordion-card">
+        <button
+          type="button"
+          className="accordion-trigger"
+          onClick={() => setOpenNotifications((v) => !v)}
+          aria-expanded={openNotifications}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Bell size={17} style={{ color: 'var(--forest)' }} />
+            <h2 className="ledger-panel-title">{t('notificationsSectionTitle')}</h2>
+            <span className={`badge ${settings.fcmVapidKey ? 'badge-feed' : 'badge-neutral'}`}>
+              {settings.fcmVapidKey ? 'VAPID Set' : 'Not Set'}
+            </span>
+          </div>
+          <ChevronDown
+            size={18}
+            className={`accordion-chevron ${openNotifications ? 'accordion-chevron-open' : ''}`}
+          />
+        </button>
+
+        {openNotifications && (
+          <form
+            className="ledger-panel-body"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              await updateSettings({ fcmVapidKey: vapidDraft.trim() });
+              setVapidSavedMsg(t('settingsSaved'));
+              setTimeout(() => setVapidSavedMsg(''), 3000);
+            }}
+          >
+            <div className="field" style={{ marginBottom: 12 }}>
+              <label className="field-label" htmlFor="admin-vapid-key">
+                {t('vapidKeyLabel')}
+              </label>
+              <input
+                id="admin-vapid-key"
+                type="text"
+                className="field-input mono"
+                value={vapidDraft}
+                onChange={(e) => setVapidDraft(e.target.value)}
+                placeholder="BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U"
+              />
+              <span style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
+                {t('vapidKeyHint')}
+              </span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <button type="submit" className="btn btn-sm btn-primary btn-pill">
+                <Save size={14} />
+                <span>{t('saveVapidBtn')}</span>
+              </button>
+              {vapidSavedMsg && <span className="badge badge-feed">{vapidSavedMsg}</span>}
+            </div>
+          </form>
         )}
       </div>
 

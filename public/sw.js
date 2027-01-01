@@ -1,5 +1,69 @@
-const CACHE_NAME = 'tpf-ledger-v1';
+const CACHE_NAME = 'tpf-ledger-v2';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
+
+// Firebase Cloud Messaging background push support (v11 compat)
+try {
+  importScripts('https://www.gstatic.com/firebasejs/11.4.0/firebase-app-compat.js');
+  importScripts('https://www.gstatic.com/firebasejs/11.4.0/firebase-messaging-compat.js');
+
+  if (typeof firebase !== 'undefined' && firebase.apps && firebase.apps.length === 0) {
+    firebase.initializeApp({
+      apiKey: 'AIzaSyAisBofmLraz4JYF-uA720j36WqZMfahgM',
+      authDomain: 'tayyib-poultry-farms.firebaseapp.com',
+      projectId: 'tayyib-poultry-farms',
+      storageBucket: 'tayyib-poultry-farms.firebasestorage.app',
+      messagingSenderId: '206727257913',
+      appId: '1:206727257913:web:3b91e274b5cd35baeb52e8',
+    });
+
+    const messaging = firebase.messaging();
+    messaging.onBackgroundMessage((payload) => {
+      const title =
+        (payload.notification && payload.notification.title) ||
+        (payload.data && payload.data.senderName) ||
+        'Tayyib Poultry Farms';
+      const body =
+        (payload.notification && payload.notification.body) ||
+        (payload.data && payload.data.body) ||
+        'New team message';
+      const link =
+        (payload.data && payload.data.link) ||
+        new URL('#chat', self.registration.scope).href;
+
+      return self.registration.showNotification(title, {
+        body,
+        icon: new URL('icon.svg', self.registration.scope).href,
+        badge: new URL('icon.svg', self.registration.scope).href,
+        tag: 'tpf-team-chat',
+        data: { link },
+      });
+    });
+  }
+} catch {
+  // Offline or blocked CDN: PWA caching continues to work normally.
+}
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl =
+    (event.notification.data && event.notification.data.link) ||
+    new URL('#chat', self.registration.scope).href;
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if (client.url.startsWith(self.registration.scope) && 'focus' in client) {
+          client.navigate(targetUrl).catch(() => undefined);
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+      return undefined;
+    })
+  );
+});
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

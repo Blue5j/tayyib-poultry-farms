@@ -41,3 +41,29 @@ Push to `main` (or trigger the **Deploy to GitHub Pages** workflow).
 ### Option B: In-App Admin Configuration
 1. Open the app, unlock **Admin Mode**, and open the **Admin** tab.
 2. Paste your Firebase Web App fields under **Firebase Cloud Sync Configuration** and click **Save Firebase Config**.
+
+---
+
+## 6. Chat & Push Notifications (FCM + Cloud Functions)
+
+Team Chat works immediately via Firestore (and localStorage in demo mode), and delivers browser notifications while the tab is open in the background. To enable **background push notifications when the app is closed** via Firebase Cloud Messaging (FCM):
+
+1. **Confirm Authorized Domain:**
+   - In Firebase Console → **Authentication → Settings → Authorized domains**, ensure `blue5j.github.io` is listed.
+2. **Confirm Cloud Messaging API (V1) is Enabled:**
+   - In Firebase Console → **Project Settings → Cloud Messaging**, verify **Firebase Cloud Messaging API (V1)** is enabled.
+3. **Generate a Web Push VAPID Key Pair:**
+   - Under **Project Settings → Cloud Messaging → Web configuration → Web Push certificates**, click **Generate key pair**.
+   - Copy the generated public key, unlock **Admin Mode** in the web app, open **Admin → Push Notifications (FCM)**, paste it into **FCM Web Push VAPID Key**, and click **Save VAPID Key** (no redeploy needed).
+4. **Upgrade to Blaze Plan (Required for Cloud Functions):**
+   - In Firebase Console → **Usage and billing**, upgrade the project to the pay-as-you-go **Blaze** plan (small farm chat usage stays well within the free tier).
+5. **Deploy Cloud Functions & Firestore Rules:**
+   ```bash
+   npm --prefix functions install
+   firebase login
+   firebase use tayyib-poultry-farms
+   firebase deploy --only functions,firestore:rules
+   ```
+6. **Enable on Devices:**
+   - Open the **Chat** tab on Ashraf's Android phone and Numan's browser and tap **Enable push notifications**.
+

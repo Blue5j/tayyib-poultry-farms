@@ -6,6 +6,7 @@ import {
   ExternalLink,
   FileDown,
   FileSpreadsheet,
+  MessageCircle,
   MessageSquare,
   Printer,
   Table,
@@ -106,6 +107,7 @@ export const ExportBar: React.FC<ExportBarProps> = ({
     setGoogleAccessToken,
     getComputedLogs,
     getFlockSummary,
+    discussInChat,
   } = useFarmStore();
 
   const [sheetsLoading, setSheetsLoading] = useState(false);
@@ -677,6 +679,38 @@ export const ExportBar: React.FC<ExportBarProps> = ({
                 <Printer size={15} strokeWidth={2} style={{ color: '#4B5563' }} />
                 <span>{t('exportPrint')}</span>
               </button>
+
+              {mode === 'single-log' && targetFlock && targetLog && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="tpf-export-btn"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    discussInChat({
+                      type: 'log',
+                      flockId: targetFlock.id,
+                      logId: targetLog.id,
+                      date: targetLog.date,
+                      label: `${targetFlock.flockNumber} · ${t('dayLabel')} ${targetLog.flockAgeDay} (${targetLog.date})`,
+                    });
+                  }}
+                  onMouseEnter={() => setHoveredBtn('c-chat')}
+                  onMouseLeave={() => setHoveredBtn(null)}
+                  style={{
+                    ...menuItemStyle,
+                    borderTop: '1px solid #F0F2ED',
+                    marginTop: 2,
+                    paddingTop: 10,
+                    backgroundColor: hoveredBtn === 'c-chat' ? '#ECFDF5' : 'transparent',
+                    color: '#0A4D3C',
+                    fontWeight: 600,
+                  }}
+                >
+                  <MessageCircle size={15} strokeWidth={2} style={{ color: '#0A4D3C' }} />
+                  <span>{t('chatDiscussInChat')}</span>
+                </button>
+              )}
 
               {(sheetUrl || feedbackMsg || errorMsg) && (
                 <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 4 }}>

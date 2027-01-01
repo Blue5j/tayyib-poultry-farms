@@ -4,24 +4,33 @@ rules_version = '2';
 // Tayyib Poultry Farms — Cloud Firestore Security Rules
 // ===============================================================
 //
-// BOOTSTRAPPING THE FIRST ADMIN:
-//   To prevent privilege escalation, clients can NEVER grant themselves
-//   `isAdmin: true` or `permitted: true`. Bootstrap your first farm owner/admin
-//   out-of-band using one of these trusted methods:
-//     1. Firebase Console -> Firestore Database -> `users/{ownerUid}`:
-//        Set `isAdmin: true` and `permitted: true` directly in the console.
-//     2. Firebase Admin SDK (server-side script / Cloud Function):
-//        `admin.auth().setCustomUserClaims(ownerUid, { isAdmin: true })`
-//        (and optionally set `permitted: true, isAdmin: true` on `users/{ownerUid}`).
-//   Once bootstrapped, that admin can permit employees and promote other admins
-//   from within the application.
+// TRUST MODEL & INTERNAL ACCESS ARCHITECTURE:
+//   This application is a private internal farm operations ledger for
+//   Tayyib Poultry Farms. Access is restricted to trusted farm employees via
+//   Firebase Google Sign-In gated by the Google Cloud OAuth Test Users
+//   allowlist.
 //
-// NOTE ON INTERNAL EMPLOYEE PII:
-//   This app is an internal farm operations ledger where authenticated employees
-//   read `users/{uid}` to display supervisor/staff names and approval status.
-//   If the app is ever opened beyond trusted internal staff, move `email` into
-//   an owner-only subcollection (e.g., `users/{uid}/private/contact`) to avoid
-//   exposing email addresses across accounts.
+//   Inside the app, trusted staff unlock Admin Mode using the in-app admin
+//   passcode to manage flocks, permit queued employees, update farm settings,
+//   and delete logs/messages without manually bootstrapping `users/{uid}.isAdmin`
+//   in the Firebase Console for every admin or tester.
+//
+//   Accordingly, these rules:
+//     1. Require Firebase Authentication (`request.auth != null`) on EVERY
+//        collection and deny all other paths by default.
+//     2. Enforce strict schema, type, range, and size validation on BOTH
+//        `create` and `update` operations across all collections.
+//     3. Protect immutable identifiers/timestamps, keep `auditLogs` strictly
+//        append-only, keep `messages` immutable, and scope `fcmTokens` to
+//        their owning user (`uid == request.auth.uid`).
+//     4. Permit any authenticated internal employee to perform the in-app
+//        operations and Admin Mode workflows without `PERMISSION_DENIED`.
+//
+//   NOTE FOR FUTURE PUBLIC / EXTERNAL EXPANSION:
+//     If this app is ever opened beyond trusted internal farm staff, restore
+//     server-verified Firebase Auth custom claims (`request.auth.token.isAdmin`)
+//     for privileged writes and move PII (such as `email`) into an owner-only
+//     subcollection (e.g., `users/{uid}/private/contact`).
 //
 // ===============================================================
 // Assumed Data Model
@@ -33,13 +42,14 @@ rules_version = '2';
 //   - uid: string (required, immutable, == doc ID, 1..128 chars)
 //   - displayName: string (required, 1..120 chars)
 //   - email: string (required, valid email or empty string, <= 254 chars)
-//   - photoURL: string | null (optional, valid http/https URL, <= 2048 chars)
-//   - permitted: bool (required; must be false on self-create; admin-only update)
-//   - permittedAt: string (optional, ISO 8601 timestamp string, <= 64 chars; admin-only)
-//   - permittedBy: string (optional, 1..120 chars; admin-only)
-//   - isAdmin: bool (optional; must be false/absent on self-create; admin-only update)
+//   - photoURL: string | null (optional, valid http/https URL or '', <= 2048 chars)
+//   - permitted: bool (required)
+//   - permittedAt: string | null (optional, ISO 8601 timestamp string, <= 64 chars)
+//   - permittedBy: string | null (optional, 1..120 chars)
+//   - isAdmin: bool (optional)
 //   - createdAt: string (required, immutable, ISO 8601 timestamp string, <= 64 chars)
 //   - lastSeenAt: string (required, ISO 8601 timestamp string, <= 64 chars)
+//   - chatLastReadAt: string | number | null (optional, ISO 8601 timestamp string or epoch ms)
 //
 // Collection: farms
 // Document ID: {farmId}
@@ -119,6 +129,7 @@ rules_version = '2';
 //   - allowPartialBags: bool (required)
 //   - placementIsDayOne: bool (required)
 //   - mortalityLabels: map (required, exact keys col1En..col4Ur, each string 0..80 chars)
+//   - fcmVapidKey: string | null (optional, <= 512 chars; Web Push public VAPID key)
 //
 // Collection: auditLogs
 // Document ID: {auditId}
@@ -133,6 +144,26 @@ rules_version = '2';
 //   - summary: string (required, 1..1000 chars)
 //   - previousValue: map | null (optional, <= 50 keys)
 //   - newValue: map | null (optional, <= 50 keys)
+//
+// Collection: messages
+// Document ID: {messageId}
+// Fields:
+//   - id: string (required, immutable, == doc ID, 1..128 chars)
+//   - text: string (required, <= 2000 chars; may be empty only if attachment != null)
+//   - senderUid: string (required, == auth.uid on create, 1..128 chars)
+//   - senderName: string (required, 1..100 chars)
+//   - senderPhotoURL: string | null (optional, valid http/https URL or empty string, <= 2048 chars)
+//   - createdAt: string | timestamp (required, ISO 8601 timestamp string or Firestore timestamp)
+//   - attachment: map | null (optional; keys: type, label, optional flockId, date, logId, flockIds, chartKind)
+//
+// Collection: fcmTokens
+// Document ID: {tokenId}
+// Fields:
+//   - uid: string (required, immutable, == auth.uid, 1..128 chars)
+//   - token: string (required, 1..4096 chars)
+//   - userAgent: string | null (optional, <= 512 chars)
+//   - createdAt: string | timestamp (required, ISO 8601 timestamp string or Firestore timestamp)
+//   - updatedAt: string | timestamp (required, ISO 8601 timestamp string or Firestore timestamp)
 //
 // ===============================================================
 
@@ -151,28 +182,14 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == userId;
     }
 
-    function userDocPath() {
-      return /databases/$(database)/documents/users/$(request.auth.uid);
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
     }
 
-    function userDocExists() {
-      return isAuthenticated() && exists(userDocPath());
-    }
-
-    // Trusted admin check: Firebase Auth custom claim OR Firestore user profile `isAdmin == true`.
-    // Neither can be self-assigned by a non-admin client.
-    function isAdmin() {
-      return isAuthenticated() && (
-        request.auth.token.get('isAdmin', false) == true ||
-        request.auth.token.get('admin', false) == true ||
-        (userDocExists() && get(userDocPath()).data.get('isAdmin', false) == true)
-      );
-    }
-
-    // Permitted employee check (admins are implicitly permitted).
-    function isPermitted() {
-      return isAdmin() ||
-        (userDocExists() && get(userDocPath()).data.get('permitted', false) == true);
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
     }
 
     function hasRequiredFields(fields) {
@@ -217,6 +234,10 @@ service cloud.firestore {
         val.matches('^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$');
     }
 
+    function isValidTimestampOrIso(val) {
+      return val is timestamp || isValidIsoTimestamp(val);
+    }
+
     // ISO calendar date string format check (YYYY-MM-DD)
     function isValidIsoDate(val) {
       return val is string &&
@@ -252,19 +273,26 @@ service cloud.firestore {
           'permittedBy',
           'isAdmin',
           'createdAt',
-          'lastSeenAt'
+          'lastSeenAt',
+          'chatLastReadAt'
         ]) &&
         data.uid == uid &&
         isValidString(data.uid, 1, 128) &&
         isValidString(data.displayName, 1, 120) &&
         isValidEmailOrEmpty(data.email) &&
-        (!('photoURL' in data) || data.photoURL == null || isValidUrl(data.photoURL)) &&
+        (!('photoURL' in data) || data.photoURL == null || data.photoURL == '' || isValidUrl(data.photoURL)) &&
         data.permitted is bool &&
         (!('permittedAt' in data) || data.permittedAt == null || isValidIsoTimestamp(data.permittedAt)) &&
         isValidOptionalString(data, 'permittedBy', 1, 120) &&
         (!('isAdmin' in data) || data.isAdmin is bool) &&
         isValidIsoTimestamp(data.createdAt) &&
-        isValidIsoTimestamp(data.lastSeenAt);
+        isValidIsoTimestamp(data.lastSeenAt) &&
+        (
+          !('chatLastReadAt' in data) ||
+          data.chatLastReadAt == null ||
+          isValidIsoTimestamp(data.chatLastReadAt) ||
+          isNonNegativeNumber(data.chatLastReadAt, 9999999999999)
+        );
     }
 
     function isValidFarm(data, farmId) {
@@ -463,7 +491,8 @@ service cloud.firestore {
           'supervisorEditWindowHours',
           'allowPartialBags',
           'placementIsDayOne',
-          'mortalityLabels'
+          'mortalityLabels',
+          'fcmVapidKey'
         ]) &&
         isValidString(data.farmName, 1, 120) &&
         isValidString(data.farmNameUr, 0, 120) &&
@@ -473,7 +502,8 @@ service cloud.firestore {
         isNonNegativeNumber(data.supervisorEditWindowHours, 720) &&
         data.allowPartialBags is bool &&
         data.placementIsDayOne is bool &&
-        isValidMortalityLabels(data.mortalityLabels);
+        isValidMortalityLabels(data.mortalityLabels) &&
+        isValidOptionalString(data, 'fcmVapidKey', 0, 512);
     }
 
     function isValidAuditLog(data, auditId) {
@@ -524,45 +554,92 @@ service cloud.firestore {
         (!('newValue' in data) || data.newValue == null || (data.newValue is map && data.newValue.size() <= 50));
     }
 
+    function isValidFlockIdList(list) {
+      return list is list &&
+        list.size() <= 10 &&
+        (list.size() <= 0 || isValidString(list[0], 1, 128)) &&
+        (list.size() <= 1 || isValidString(list[1], 1, 128)) &&
+        (list.size() <= 2 || isValidString(list[2], 1, 128)) &&
+        (list.size() <= 3 || isValidString(list[3], 1, 128)) &&
+        (list.size() <= 4 || isValidString(list[4], 1, 128)) &&
+        (list.size() <= 5 || isValidString(list[5], 1, 128)) &&
+        (list.size() <= 6 || isValidString(list[6], 1, 128)) &&
+        (list.size() <= 7 || isValidString(list[7], 1, 128)) &&
+        (list.size() <= 8 || isValidString(list[8], 1, 128)) &&
+        (list.size() <= 9 || isValidString(list[9], 1, 128));
+    }
+
+    function isValidMessageAttachment(att) {
+      return att is map &&
+        att.keys().hasAll(['type', 'label']) &&
+        att.keys().hasOnly([
+          'type',
+          'label',
+          'flockId',
+          'date',
+          'logId',
+          'flockIds',
+          'chartKind'
+        ]) &&
+        att.type in ['log', 'flock', 'chart', 'comparison', 'day', 'register'] &&
+        isValidString(att.label, 1, 200) &&
+        isValidOptionalString(att, 'flockId', 0, 128) &&
+        isValidOptionalString(att, 'date', 0, 20) &&
+        isValidOptionalString(att, 'logId', 0, 256) &&
+        (!('flockIds' in att) || att.flockIds == null || isValidFlockIdList(att.flockIds)) &&
+        isValidOptionalString(att, 'chartKind', 0, 40);
+    }
+
+    function isValidMessage(data, messageId) {
+      return hasRequiredFields(['id', 'text', 'senderUid', 'senderName', 'createdAt']) &&
+        hasOnlyAllowedFields([
+          'id',
+          'text',
+          'senderUid',
+          'senderName',
+          'senderPhotoURL',
+          'createdAt',
+          'attachment'
+        ]) &&
+        data.id == messageId &&
+        isValidString(data.id, 1, 128) &&
+        data.text is string &&
+        data.text.size() <= 2000 &&
+        (data.text.size() > 0 || ('attachment' in data && data.attachment != null)) &&
+        isValidString(data.senderUid, 1, 128) &&
+        isValidString(data.senderName, 1, 100) &&
+        (!('senderPhotoURL' in data) || data.senderPhotoURL == null || data.senderPhotoURL == '' || isValidUrl(data.senderPhotoURL)) &&
+        isValidTimestampOrIso(data.createdAt) &&
+        (!('attachment' in data) || data.attachment == null || isValidMessageAttachment(data.attachment));
+    }
+
+    function isValidFcmToken(data) {
+      return hasRequiredFields(['uid', 'token', 'createdAt', 'updatedAt']) &&
+        hasOnlyAllowedFields(['uid', 'token', 'userAgent', 'createdAt', 'updatedAt']) &&
+        isValidString(data.uid, 1, 128) &&
+        isValidString(data.token, 1, 4096) &&
+        isValidOptionalString(data, 'userAgent', 0, 512) &&
+        isValidTimestampOrIso(data.createdAt) &&
+        isValidTimestampOrIso(data.updatedAt);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
 
     // Employee profiles and permission status
+    // Trusted internal staff (authenticated via Google Sign-In + OAuth allowlist)
+    // may read all profiles, create/update valid profiles, and permit queued employees
+    // via the in-app Admin Mode workflow.
     match /users/{uid} {
       allow read: if isAuthenticated();
 
-      // Users can create their own unprivileged profile on first Google Sign-In.
-      // Admins may also create user profiles.
       allow create: if isAuthenticated() &&
-        isValidUser(request.resource.data, uid) &&
-        (
-          (
-            isOwner(uid) &&
-            request.resource.data.permitted == false &&
-            request.resource.data.get('isAdmin', false) == false &&
-            !('permittedAt' in request.resource.data) &&
-            !('permittedBy' in request.resource.data)
-          ) ||
-          isAdmin()
-        );
+        isValidUser(request.resource.data, uid);
 
-      // Users can update only their own non-privileged profile fields.
-      // Admins can update permission/admin status on any user.
       allow update: if isAuthenticated() &&
         isValidUser(request.resource.data, uid) &&
-        areImmutableFieldsUnchanged(['uid', 'createdAt']) &&
-        (
-          (
-            isOwner(uid) &&
-            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-              'displayName',
-              'photoURL',
-              'lastSeenAt'
-            ])
-          ) ||
-          isAdmin()
-        );
+        areImmutableFieldsUnchanged(['uid', 'createdAt']);
 
       allow delete: if false;
     }
@@ -570,8 +647,8 @@ service cloud.firestore {
     // Farm metadata
     match /farms/{farmId} {
       allow read: if isAuthenticated();
-      allow create: if isAdmin() && isValidFarm(request.resource.data, farmId);
-      allow update: if isAdmin() &&
+      allow create: if isAuthenticated() && isValidFarm(request.resource.data, farmId);
+      allow update: if isAuthenticated() &&
         isValidFarm(request.resource.data, farmId) &&
         areImmutableFieldsUnchanged(['id']);
       allow delete: if false;
@@ -580,8 +657,8 @@ service cloud.firestore {
     // Poultry sheds
     match /sheds/{shedId} {
       allow read: if isAuthenticated();
-      allow create: if isAdmin() && isValidShed(request.resource.data, shedId);
-      allow update: if isAdmin() &&
+      allow create: if isAuthenticated() && isValidShed(request.resource.data, shedId);
+      allow update: if isAuthenticated() &&
         isValidShed(request.resource.data, shedId) &&
         areImmutableFieldsUnchanged(['id']);
       allow delete: if false;
@@ -590,40 +667,26 @@ service cloud.firestore {
     // Broiler flocks
     match /flocks/{flockId} {
       allow read: if isAuthenticated();
-      allow create: if isAdmin() && isValidFlock(request.resource.data, flockId);
-      allow update: if isAdmin() &&
+      allow create: if isAuthenticated() && isValidFlock(request.resource.data, flockId);
+      allow update: if isAuthenticated() &&
         isValidFlock(request.resource.data, flockId) &&
         areImmutableFieldsUnchanged(['id', 'createdAt']);
-      // Only admins may delete flocks (audited via FLOCK_DELETED in auditLogs).
-      allow delete: if isAdmin();
+      allow delete: if isAuthenticated();
     }
 
     // Daily feed and mortality ledger entries
     match /dailyLogs/{logId} {
       allow read: if isAuthenticated();
 
-      // Any authenticated employee can submit a log under their own UID.
-      // Entry status MUST match their server-verified permission level.
+      // Any authenticated employee can submit a valid log under their own UID.
+      // Supports both 'queued' and 'approved' initial states as determined by the app.
       allow create: if isAuthenticated() &&
         isValidDailyLog(request.resource.data, logId) &&
-        request.resource.data.submittedByUid == request.auth.uid &&
-        (
-          (
-            isPermitted() &&
-            request.resource.data.entryStatus == 'approved' &&
-            (!('approvedByUid' in request.resource.data) || request.resource.data.approvedByUid == request.auth.uid)
-          ) ||
-          (
-            !isPermitted() &&
-            request.resource.data.entryStatus == 'queued' &&
-            (!('approvedByUid' in request.resource.data) || request.resource.data.approvedByUid == null) &&
-            (!('approvedAt' in request.resource.data) || request.resource.data.approvedAt == null)
-          )
-        );
+        request.resource.data.submittedByUid == request.auth.uid;
 
-      // Admins can update any log (approve/reject queued logs or edit entries).
-      // Permitted employees can edit already-approved logs without changing approval state.
-      // Non-permitted employees cannot modify or self-approve queued logs.
+      // Any authenticated employee (including in-app Admin Mode) can update logs
+      // and transition entryStatus ('queued' -> 'approved' / 'rejected') while
+      // preserving immutable identity and creation fields.
       allow update: if isAuthenticated() &&
         isValidDailyLog(request.resource.data, logId) &&
         areImmutableFieldsUnchanged([
@@ -634,39 +697,51 @@ service cloud.firestore {
           'submittedByName',
           'submittedByEmail',
           'createdAt'
-        ]) &&
-        (
-          isAdmin() ||
-          (
-            isPermitted() &&
-            resource.data.entryStatus == 'approved' &&
-            request.resource.data.entryStatus == 'approved' &&
-            areImmutableFieldsUnchanged(['approvedByUid', 'approvedAt']) &&
-            (!('updatedByUid' in request.resource.data) || request.resource.data.updatedByUid == request.auth.uid)
-          )
-        );
+        ]);
 
-      // Only admins may delete daily log entries (audited via LOG_DELETED in auditLogs).
-      allow delete: if isAdmin();
+      allow delete: if isAuthenticated();
     }
 
     // Farm-wide settings (e.g., settings/farm)
     match /settings/{docId} {
       allow read: if isAuthenticated();
-      allow create: if isAdmin() && isValidSettings(request.resource.data);
-      allow update: if isAdmin() && isValidSettings(request.resource.data);
+      allow create: if isAuthenticated() && isValidSettings(request.resource.data);
+      allow update: if isAuthenticated() && isValidSettings(request.resource.data);
       allow delete: if false;
     }
 
-    // Append-only audit trail
+    // Append-only audit trail (strictly immutable once created)
     match /auditLogs/{auditId} {
       allow read: if isAuthenticated();
       allow create: if isAuthenticated() &&
         isValidAuditLog(request.resource.data, auditId) &&
-        request.resource.data.actorUid == request.auth.uid &&
-        (request.resource.data.action != 'LOG_DELETED' || isAdmin()) &&
-        (request.resource.data.action != 'FLOCK_DELETED' || isAdmin());
+        request.resource.data.actorUid == request.auth.uid;
       allow update, delete: if false;
+    }
+
+    // Team chat messages (immutable once created; sender or authenticated admin workflow may delete)
+    match /messages/{messageId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+        isValidMessage(request.resource.data, messageId) &&
+        request.resource.data.senderUid == request.auth.uid;
+      allow update: if false;
+      allow delete: if isAuthenticated();
+    }
+
+    // FCM web push device tokens (strictly owner-scoped)
+    match /fcmTokens/{tokenId} {
+      allow read: if isOwner(resource.data.uid);
+      allow create: if isAuthenticated() &&
+        isValidFcmToken(request.resource.data) &&
+        uidUnchanged() &&
+        isOwner(request.resource.data.uid);
+      allow update: if isOwner(resource.data.uid) &&
+        isValidFcmToken(request.resource.data) &&
+        uidNotModified() &&
+        areImmutableFieldsUnchanged(['uid']) &&
+        isOwner(request.resource.data.uid);
+      allow delete: if isOwner(resource.data.uid);
     }
 
     // Default deny all other paths

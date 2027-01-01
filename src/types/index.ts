@@ -4,7 +4,51 @@ export type SyncStatus = 'synced' | 'pending' | 'offline';
 export type EntryStatus = 'approved' | 'queued' | 'rejected';
 export type FlockStatus = 'active' | 'closed';
 export type HealthTag = 'normal' | 'illness' | 'medicine' | 'vaccine' | 'weather';
-export type TabId = 'daily-log' | 'calendar' | 'register' | 'dashboard' | 'compare' | 'admin';
+export type TabId =
+  | 'daily-log'
+  | 'calendar'
+  | 'register'
+  | 'dashboard'
+  | 'compare'
+  | 'chat'
+  | 'admin';
+
+export type ChatAttachmentType =
+  | 'log'
+  | 'flock'
+  | 'chart'
+  | 'comparison'
+  | 'day'
+  | 'register';
+
+export type ChatChartKind =
+  | 'feed'
+  | 'mortality'
+  | 'survival'
+  | 'feedPerBird'
+  | 'cumMortalityPct'
+  | 'dailyFeed'
+  | 'cumFeed';
+
+export interface ChatAttachment {
+  type: ChatAttachmentType;
+  label: string;
+  flockId?: string;
+  date?: string; // YYYY-MM-DD for 'log' | 'day'
+  logId?: string; // for 'log'
+  flockIds?: string[]; // for 'comparison'
+  chartKind?: ChatChartKind;
+}
+
+export interface ChatMessage {
+  id: string;
+  text: string;
+  senderUid: string;
+  senderName: string;
+  senderPhotoURL?: string | null;
+  createdAt: string; // ISO-8601 timestamp
+  attachment?: ChatAttachment | null;
+}
 
 export interface MortalityColumnLabels {
   col1En: string;
@@ -152,6 +196,7 @@ export interface UserProfile {
   isAdmin?: boolean;
   createdAt: string;
   lastSeenAt: string;
+  chatLastReadAt?: string;
 }
 
 export interface FarmSettings {
@@ -164,6 +209,7 @@ export interface FarmSettings {
   allowPartialBags: boolean;
   placementIsDayOne: boolean;
   mortalityLabels: MortalityColumnLabels;
+  fcmVapidKey?: string;
 }
 
 export type AuditAction =

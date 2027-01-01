@@ -13,7 +13,10 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  limitToLast,
   onSnapshot,
+  orderBy,
+  query,
   setDoc,
   updateDoc,
   writeBatch,
@@ -21,6 +24,8 @@ import {
 import type {
   AuditAction,
   AuditLog,
+  ChatAttachment,
+  ChatMessage,
   ComputedDailyLog,
   DailyLog,
   DailyLogInput,
@@ -32,6 +37,7 @@ import type {
   Language,
   Shed,
   SyncStatus,
+  TabId,
   UserProfile,
 } from '../types';
 import {
@@ -49,6 +55,12 @@ import {
   signOutFirebase,
 } from './firebase';
 import { translate, type TranslationKey } from './i18n';
+import {
+  enablePushNotifications as enablePushNotificationsClient,
+  showLocalBrowserNotification,
+  subscribeForegroundMessages,
+  type PushPermissionResult,
+} from './messaging';
 import { DEFAULT_SETTINGS, SAMPLE_SHEDS } from './sampleData';
 
 export const ADMIN_PASSWORD = 'muhammad1numan1ahsan';
@@ -56,9 +68,32 @@ export const ADMIN_PASSWORD = 'muhammad1numan1ahsan';
 const LOCAL_STATE_KEY = 'tpf_state_v2';
 const SESSION_STORAGE_KEY = 'tpf_session_v2';
 const LANG_STORAGE_KEY = 'tpf_lang_v1';
+const CHAT_READ_KEY = 'tpf_chat_read_v1';
 
 export function verifyAdminPassword(password: string): boolean {
   return password === ADMIN_PASSWORD;
+}
+
+/**
+ * Recursively strips any object keys whose value is `undefined` so Firestore
+ * Web SDK never throws `Unsupported field value: undefined`.
+ */
+export function stripUndefined<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value
+      .filter((item) => item !== undefined)
+      .map((item) => stripUndefined(item)) as unknown as T;
+  }
+  if (value !== null && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v !== undefined) {
+        out[k] = stripUndefined(v);
+      }
+    }
+    return out as T;
+  }
+  return value;
 }
 
 export function determineInitialEntryStatus(user: Pick<UserProfile, 'permitted'>): EntryStatus {
@@ -112,6 +147,7 @@ interface PersistedLocalState {
   users: UserProfile[];
   settings: FarmSettings;
   auditLogs: AuditLog[];
+  messages: ChatMessage[];
 }
 
 interface PersistedSession {
@@ -130,6 +166,7 @@ function createEmptyState(): PersistedLocalState {
     users: [],
     settings: DEFAULT_SETTINGS,
     auditLogs: [],
+    messages: [],
   };
 }
 
@@ -154,6 +191,7 @@ function loadLocalState(): PersistedLocalState {
               },
             },
             auditLogs: parsed.auditLogs ?? [],
+            messages: parsed.messages ?? [],
           };
         }
       }
@@ -162,6 +200,25 @@ function loadLocalState(): PersistedLocalState {
     }
   }
   return createEmptyState();
+}
+
+function loadChatReadMap(): Record<string, string> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = window.localStorage.getItem(CHAT_READ_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveChatReadMap(map: Record<string, string>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(CHAT_READ_KEY, JSON.stringify(map));
+  } catch {
+    // ignore
+  }
 }
 
 function saveLocalState(state: PersistedLocalState): void {
@@ -251,6 +308,8 @@ export interface FarmStoreContextValue {
   isAdminMode: boolean;
   isFirebaseLive: boolean;
   syncStatus: SyncStatus;
+  lastSyncError: string | null;
+  dismissSyncError: () => void;
 
   // Language
   language: Language;
@@ -266,6 +325,10 @@ export interface FarmStoreContextValue {
   unlockAdminMode: (password: string) => boolean;
   lockAdminMode: () => void;
 
+  // Navigation
+  activeTab: TabId;
+  setActiveTab: (tab: TabId) => void;
+
   // Core data
   sheds: Shed[];
   flocks: Flock[];
@@ -277,6 +340,25 @@ export interface FarmStoreContextValue {
   setSelectedFlockId: (id: string) => void;
   queuedLogs: DailyLog[];
   pendingQueueCount: number;
+
+  // Team Chat & Cross-Tab Reference Viewer
+  messages: ChatMessage[];
+  sendMessage: (text: string, attachment?: ChatAttachment | null) => Promise<void>;
+  deleteMessage: (messageId: string) => Promise<void>;
+  unreadChatCount: number;
+  markChatRead: () => void;
+  pendingChatAttachment: ChatAttachment | null;
+  setPendingChatAttachment: (att: ChatAttachment | null) => void;
+  discussInChat: (att: ChatAttachment) => void;
+  openReference: ChatAttachment | null;
+  openReferenceMeta: { linkedByName?: string; messageId?: string } | null;
+  setOpenReference: (
+    att: ChatAttachment | null,
+    meta?: { linkedByName?: string; messageId?: string } | null
+  ) => void;
+  latestIncomingMessage: ChatMessage | null;
+  dismissIncomingToast: () => void;
+  enablePushNotifications: () => Promise<PushPermissionResult>;
 
   // Computed getters
   getComputedLogs: (flockId: string) => ComputedDailyLog[];
@@ -312,6 +394,24 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [users, setUsers] = useState<UserProfile[]>(initial.users);
   const [settings, setSettings] = useState<FarmSettings>(initial.settings);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>(initial.auditLogs);
+  const [messages, setMessages] = useState<ChatMessage[]>(initial.messages);
+  const [chatReadMap, setChatReadMap] = useState<Record<string, string>>(() => loadChatReadMap());
+
+  const [activeTab, setActiveTab] = useState<TabId>(() => {
+    if (typeof window !== 'undefined' && window.location.hash === '#chat') {
+      return 'chat';
+    }
+    return 'daily-log';
+  });
+
+  const [pendingChatAttachment, setPendingChatAttachment] = useState<ChatAttachment | null>(null);
+  const [openReference, setOpenReferenceState] = useState<ChatAttachment | null>(null);
+  const [openReferenceMeta, setOpenReferenceMeta] = useState<{
+    linkedByName?: string;
+    messageId?: string;
+  } | null>(null);
+  const [latestIncomingMessage, setLatestIncomingMessage] = useState<ChatMessage | null>(null);
+  const toastedKeyRef = useRef<string>('');
 
   const [selectedFlockId, setSelectedFlockId] = useState<string>(() => {
     if (
@@ -345,6 +445,18 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
   const [hasPendingWrites, setHasPendingWrites] = useState<boolean>(false);
+  const [lastSyncError, setLastSyncError] = useState<string | null>(null);
+
+  const reportSyncError = useCallback((context: string, err: unknown) => {
+    console.error(`[Firestore Sync Error] ${context}:`, err);
+    const detail = err instanceof Error ? err.message : String(err);
+    setLastSyncError(`${context}: ${detail}`);
+    setHasPendingWrites(true);
+  }, []);
+
+  const dismissSyncError = useCallback(() => {
+    setLastSyncError(null);
+  }, []);
 
   // Sync HTML dir/lang attribute for Urdu RTL support
   useEffect(() => {
@@ -372,8 +484,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   // Persist local state on changes
   useEffect(() => {
-    saveLocalState({ sheds, flocks, logs, users, settings, auditLogs });
-  }, [sheds, flocks, logs, users, settings, auditLogs]);
+    saveLocalState({ sheds, flocks, logs, users, settings, auditLogs, messages });
+  }, [sheds, flocks, logs, users, settings, auditLogs, messages]);
+
+  // Listen to #chat hash deep-link (e.g. from FCM notification click)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onHash = () => {
+      if (window.location.hash === '#chat') {
+        setActiveTab('chat');
+      }
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
 
   // Persist session state across page reloads
   useEffect(() => {
@@ -474,44 +598,50 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           : [...prev, profile]
       );
       try {
-        await setDoc(doc(services.db, 'users', fbUser.uid), profile, { merge: true });
-      } catch {
-        // Offline cache will sync when back online
+        await setDoc(doc(services.db, 'users', fbUser.uid), stripUndefined(profile), {
+          merge: true,
+        });
+        setLastSyncError(null);
+      } catch (err) {
+        reportSyncError('Sync user profile', err);
       }
 
-      const onErr = () => {
-        // Ignore transient permission/offline snapshot errors
+      const onErr = (context: string) => (err: unknown) => {
+        reportSyncError(`Live sync (${context})`, err);
       };
 
       unsubData = [
         onSnapshot(
           collection(services.db, 'flocks'),
           (snap) => {
-            if (!snap.empty) {
+            if (!snap.metadata.fromCache || !snap.empty) {
               setFlocks(snap.docs.map((d) => d.data() as Flock));
             }
             setHasPendingWrites(snap.metadata.hasPendingWrites);
+            if (!snap.metadata.fromCache) setLastSyncError(null);
           },
-          onErr
+          onErr('flocks')
         ),
         onSnapshot(
           collection(services.db, 'dailyLogs'),
           (snap) => {
-            if (!snap.empty) {
+            if (!snap.metadata.fromCache || !snap.empty) {
               setLogs(snap.docs.map((d) => d.data() as DailyLog));
             }
             setHasPendingWrites(snap.metadata.hasPendingWrites);
+            if (!snap.metadata.fromCache) setLastSyncError(null);
           },
-          onErr
+          onErr('dailyLogs')
         ),
         onSnapshot(
           collection(services.db, 'users'),
           (snap) => {
-            if (!snap.empty) {
+            if (!snap.metadata.fromCache || !snap.empty) {
               setUsers(snap.docs.map((d) => d.data() as UserProfile));
             }
+            if (!snap.metadata.fromCache) setLastSyncError(null);
           },
-          onErr
+          onErr('users')
         ),
         onSnapshot(
           doc(services.db, 'settings', 'farm'),
@@ -519,27 +649,53 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             if (snap.exists()) {
               setSettings((prev) => ({ ...prev, ...(snap.data() as Partial<FarmSettings>) }));
             }
+            if (!snap.metadata.fromCache) setLastSyncError(null);
           },
-          onErr
+          onErr('settings')
         ),
         onSnapshot(
           collection(services.db, 'auditLogs'),
           (snap) => {
-            if (!snap.empty) {
+            if (!snap.metadata.fromCache || !snap.empty) {
               const items = snap.docs
                 .map((d) => d.data() as AuditLog)
                 .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
               setAuditLogs(items);
             }
+            if (!snap.metadata.fromCache) setLastSyncError(null);
           },
-          onErr
+          onErr('auditLogs')
+        ),
+        onSnapshot(
+          query(collection(services.db, 'messages'), orderBy('createdAt', 'asc'), limitToLast(300)),
+          (snap) => {
+            if (!snap.metadata.fromCache || !snap.empty) {
+              setMessages(snap.docs.map((d) => d.data() as ChatMessage));
+            }
+            if (!snap.metadata.fromCache) setLastSyncError(null);
+          },
+          onErr('messages')
         ),
       ];
+    });
+
+    const unsubFgPromise = subscribeForegroundMessages((payload) => {
+      if (!payload.body && !payload.title) return;
+      const synthetic: ChatMessage = {
+        id: payload.data?.messageId || `fcm-${Date.now()}`,
+        text: payload.body || '',
+        senderUid: 'fcm-remote',
+        senderName: payload.title || 'Team Chat',
+        createdAt: new Date().toISOString(),
+        attachment: null,
+      };
+      setLatestIncomingMessage(synthetic);
     });
 
     return () => {
       clearDataSubs();
       unsubAuth();
+      unsubFgPromise.then((u) => u()).catch(() => undefined);
     };
   }, [isFirebaseLive]);
 
@@ -586,13 +742,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const services = isFirebaseLive ? getFirebaseServices() : null;
       if (services?.auth.currentUser) {
         try {
-          await setDoc(doc(services.db, 'auditLogs', entry.id), entry);
-        } catch {
-          // persisted offline
+          await setDoc(doc(services.db, 'auditLogs', entry.id), stripUndefined(entry));
+        } catch (err) {
+          reportSyncError('Save audit log', err);
         }
       }
     },
-    [currentUser, isFirebaseLive]
+    [currentUser, isFirebaseLive, reportSyncError]
   );
 
   const signInWithGoogle = useCallback(async () => {
@@ -607,8 +763,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         if (snap.exists()) {
           remoteProfile = snap.data() as Partial<UserProfile>;
         }
-      } catch {
-        // ignore
+      } catch (err) {
+        reportSyncError('Read user profile', err);
       }
     }
     const existing = users.find((u) => u.uid === user.uid);
@@ -636,7 +792,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         ? prev.map((u) => (u.uid === profile.uid ? profile : u))
         : [...prev, profile]
     );
-  }, [users]);
+    if (services) {
+      try {
+        await setDoc(doc(services.db, 'users', user.uid), stripUndefined(profile), {
+          merge: true,
+        });
+        setLastSyncError(null);
+      } catch (err) {
+        reportSyncError('Write user profile on sign-in', err);
+      }
+    }
+  }, [users, reportSyncError]);
 
   const signInDemoUser = useCallback(
     (role: 'supervisor' | 'new-employee' | 'admin', customName?: string) => {
@@ -717,24 +883,26 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const services = isFirebaseLive ? getFirebaseServices() : null;
       if (services?.auth.currentUser && services.auth.currentUser.uid === currentUser.uid) {
         try {
-          await updateDoc(doc(services.db, 'users', currentUser.uid), {
-            displayName: trimmed,
-            lastSeenAt: now,
-          });
+          await updateDoc(
+            doc(services.db, 'users', currentUser.uid),
+            stripUndefined({ displayName: trimmed, lastSeenAt: now })
+          );
+          setLastSyncError(null);
         } catch {
           try {
             await setDoc(
               doc(services.db, 'users', currentUser.uid),
-              { ...updatedUser },
+              stripUndefined(updatedUser),
               { merge: true }
             );
-          } catch {
-            setHasPendingWrites(true);
+            setLastSyncError(null);
+          } catch (err) {
+            reportSyncError('Update display name', err);
           }
         }
       }
     },
-    [currentUser, isFirebaseLive]
+    [currentUser, isFirebaseLive, reportSyncError]
   );
 
   const signOut = useCallback(async () => {
@@ -864,9 +1032,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const services = isFirebaseLive ? getFirebaseServices() : null;
       if (services?.auth.currentUser) {
         try {
-          await setDoc(doc(services.db, 'dailyLogs', id), newLog);
-        } catch {
-          setHasPendingWrites(true);
+          await setDoc(doc(services.db, 'dailyLogs', id), stripUndefined(newLog));
+          setLastSyncError(null);
+        } catch (err) {
+          reportSyncError('Save daily log', err);
         }
       }
 
@@ -905,8 +1074,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (services?.auth.currentUser) {
         try {
           await deleteDoc(doc(services.db, 'dailyLogs', logId));
-        } catch {
-          setHasPendingWrites(true);
+          setLastSyncError(null);
+        } catch (err) {
+          reportSyncError('Delete daily log', err);
         }
       }
 
@@ -953,17 +1123,22 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           const batch = writeBatch(services.db);
           const updatedUser = nextUsers.find((u) => u.uid === targetUid);
           if (updatedUser) {
-            batch.set(doc(services.db, 'users', targetUid), updatedUser, { merge: true });
+            batch.set(doc(services.db, 'users', targetUid), stripUndefined(updatedUser), {
+              merge: true,
+            });
           }
           for (const lid of approvedLogIds) {
             const updatedLog = nextLogs.find((l) => l.id === lid);
             if (updatedLog) {
-              batch.set(doc(services.db, 'dailyLogs', lid), updatedLog, { merge: true });
+              batch.set(doc(services.db, 'dailyLogs', lid), stripUndefined(updatedLog), {
+                merge: true,
+              });
             }
           }
           await batch.commit();
-        } catch {
-          setHasPendingWrites(true);
+          setLastSyncError(null);
+        } catch (err) {
+          reportSyncError('Permit user', err);
         }
       }
 
@@ -994,9 +1169,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const services = isFirebaseLive ? getFirebaseServices() : null;
       if (services?.auth.currentUser) {
         try {
-          await setDoc(doc(services.db, 'dailyLogs', logId), updated, { merge: true });
-        } catch {
-          setHasPendingWrites(true);
+          await setDoc(doc(services.db, 'dailyLogs', logId), stripUndefined(updated), {
+            merge: true,
+          });
+          setLastSyncError(null);
+        } catch (err) {
+          reportSyncError('Reject queued log', err);
         }
       }
 
@@ -1072,9 +1250,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const services = isFirebaseLive ? getFirebaseServices() : null;
       if (services?.auth.currentUser) {
         try {
-          await setDoc(doc(services.db, 'flocks', flock.id), flock);
-        } catch {
-          setHasPendingWrites(true);
+          await setDoc(doc(services.db, 'flocks', flock.id), stripUndefined(flock));
+          setLastSyncError(null);
+        } catch (err) {
+          reportSyncError('Create flock', err);
         }
       }
 
@@ -1114,9 +1293,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const services = isFirebaseLive ? getFirebaseServices() : null;
       if (services?.auth.currentUser) {
         try {
-          await setDoc(doc(services.db, 'flocks', flockId), updated, { merge: true });
-        } catch {
-          setHasPendingWrites(true);
+          await setDoc(doc(services.db, 'flocks', flockId), stripUndefined(updated), {
+            merge: true,
+          });
+          setLastSyncError(null);
+        } catch (err) {
+          reportSyncError('Close flock', err);
         }
       }
 
@@ -1149,9 +1331,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const services = isFirebaseLive ? getFirebaseServices() : null;
       if (services?.auth.currentUser) {
         try {
-          await setDoc(doc(services.db, 'flocks', flockId), updated);
-        } catch {
-          setHasPendingWrites(true);
+          await setDoc(doc(services.db, 'flocks', flockId), stripUndefined(updated));
+          setLastSyncError(null);
+        } catch (err) {
+          reportSyncError('Reopen flock', err);
         }
       }
 
@@ -1196,8 +1379,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             batch.delete(doc(services.db, 'dailyLogs', l.id));
           }
           await batch.commit();
-        } catch {
-          setHasPendingWrites(true);
+          setLastSyncError(null);
+        } catch (err) {
+          reportSyncError('Delete flock', err);
         }
       }
 
@@ -1235,9 +1419,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const services = isFirebaseLive ? getFirebaseServices() : null;
       if (services?.auth.currentUser) {
         try {
-          await setDoc(doc(services.db, 'settings', 'farm'), nextSettings, { merge: true });
-        } catch {
-          setHasPendingWrites(true);
+          await setDoc(doc(services.db, 'settings', 'farm'), stripUndefined(nextSettings), {
+            merge: true,
+          });
+          setLastSyncError(null);
+        } catch (err) {
+          reportSyncError('Update farm settings', err);
         }
       }
 
@@ -1263,6 +1450,149 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, []);
 
+  const unreadChatCount = useMemo(() => {
+    if (!currentUser) return 0;
+    const lastRead = chatReadMap[currentUser.uid] || currentUser.chatLastReadAt || '';
+    return messages.filter(
+      (m) => m.senderUid !== currentUser.uid && (!lastRead || m.createdAt > lastRead)
+    ).length;
+  }, [currentUser, messages, chatReadMap]);
+
+  // Trigger in-app toast & hidden-tab browser Notification for new unread incoming messages
+  useEffect(() => {
+    if (!currentUser) return;
+    const lastRead = chatReadMap[currentUser.uid] || currentUser.chatLastReadAt || '';
+    const unreadFromOthers = messages.filter(
+      (m) => m.senderUid !== currentUser.uid && (!lastRead || m.createdAt > lastRead)
+    );
+    if (unreadFromOthers.length === 0) return;
+    const newest = unreadFromOthers[unreadFromOthers.length - 1];
+    const key = `${currentUser.uid}:${newest.id}`;
+    if (toastedKeyRef.current === key) return;
+    toastedKeyRef.current = key;
+
+    if (activeTab !== 'chat') {
+      setLatestIncomingMessage(newest);
+    }
+    if (typeof document !== 'undefined' && document.hidden) {
+      const body = newest.text || newest.attachment?.label || 'New team message';
+      showLocalBrowserNotification(newest.senderName, body, () => setActiveTab('chat'));
+    }
+  }, [currentUser, messages, chatReadMap, activeTab]);
+
+  const markChatRead = useCallback(() => {
+    if (!currentUser) return;
+    const now = new Date().toISOString();
+    const latestMsgTs = messages.length > 0 ? messages[messages.length - 1].createdAt : now;
+    const readTs = latestMsgTs > now ? latestMsgTs : now;
+    setChatReadMap((prev) => {
+      if (prev[currentUser.uid] && prev[currentUser.uid] >= readTs) return prev;
+      const next = { ...prev, [currentUser.uid]: readTs };
+      saveChatReadMap(next);
+      return next;
+    });
+    const services = isFirebaseLive ? getFirebaseServices() : null;
+    if (services?.auth.currentUser && services.auth.currentUser.uid === currentUser.uid) {
+      updateDoc(
+        doc(services.db, 'users', currentUser.uid),
+        stripUndefined({ chatLastReadAt: readTs })
+      ).catch((err) => reportSyncError('Mark chat read', err));
+    }
+  }, [currentUser, messages, isFirebaseLive, reportSyncError]);
+
+  const sendMessage = useCallback(
+    async (text: string, attachment?: ChatAttachment | null) => {
+      if (!currentUser) {
+        throw new Error('You must be signed in to send a message.');
+      }
+      const trimmed = text.trim();
+      if (!trimmed && !attachment) return;
+
+      const now = new Date().toISOString();
+      const msg: ChatMessage = {
+        id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        text: trimmed,
+        senderUid: currentUser.uid,
+        senderName: currentUser.displayName,
+        senderPhotoURL: currentUser.photoURL ?? null,
+        createdAt: now,
+        attachment: attachment ?? null,
+      };
+
+      setMessages((prev) => [...prev, msg]);
+      setChatReadMap((prev) => {
+        const next = { ...prev, [currentUser.uid]: now };
+        saveChatReadMap(next);
+        return next;
+      });
+
+      const services = isFirebaseLive ? getFirebaseServices() : null;
+      if (services?.auth.currentUser) {
+        try {
+          await setDoc(doc(services.db, 'messages', msg.id), stripUndefined(msg));
+          setLastSyncError(null);
+        } catch (err) {
+          reportSyncError('Send chat message', err);
+        }
+      }
+    },
+    [currentUser, isFirebaseLive, reportSyncError]
+  );
+
+  const deleteMessage = useCallback(
+    async (messageId: string) => {
+      if (!currentUser) {
+        throw new Error('You must be signed in to delete a message.');
+      }
+      const target = messages.find((m) => m.id === messageId);
+      if (!target) return;
+      if (!isAdminMode && target.senderUid !== currentUser.uid) {
+        throw new Error('Only the sender or an Admin can delete this message.');
+      }
+
+      setMessages((prev) => prev.filter((m) => m.id !== messageId));
+
+      const services = isFirebaseLive ? getFirebaseServices() : null;
+      if (services?.auth.currentUser) {
+        try {
+          await deleteDoc(doc(services.db, 'messages', messageId));
+          setLastSyncError(null);
+        } catch (err) {
+          reportSyncError('Delete chat message', err);
+        }
+      }
+    },
+    [currentUser, isAdminMode, messages, isFirebaseLive, reportSyncError]
+  );
+
+  const discussInChat = useCallback((att: ChatAttachment) => {
+    setPendingChatAttachment(att);
+    setActiveTab('chat');
+  }, []);
+
+  const setOpenReference = useCallback(
+    (
+      att: ChatAttachment | null,
+      meta?: { linkedByName?: string; messageId?: string } | null
+    ) => {
+      setOpenReferenceState(att);
+      setOpenReferenceMeta(att ? meta ?? null : null);
+    },
+    []
+  );
+
+  const dismissIncomingToast = useCallback(() => {
+    setLatestIncomingMessage(null);
+  }, []);
+
+  const enablePushNotifications = useCallback(async (): Promise<PushPermissionResult> => {
+    if (!currentUser) return 'denied';
+    return enablePushNotificationsClient({
+      uid: currentUser.uid,
+      vapidKey: settings.fcmVapidKey,
+    });
+  }, [currentUser, settings.fcmVapidKey]);
+
   const resetDemoData = useCallback(() => {
     const empty = createEmptyState();
     setSheds(empty.sheds);
@@ -1271,6 +1601,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setUsers(empty.users);
     setSettings(empty.settings);
     setAuditLogs(empty.auditLogs);
+    setMessages(empty.messages);
     setSelectedFlockId('');
   }, []);
 
@@ -1282,6 +1613,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     isAdminMode,
     isFirebaseLive,
     syncStatus,
+    lastSyncError,
+    dismissSyncError,
     language,
     setLanguage,
     toggleLanguage,
@@ -1292,6 +1625,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     signOut,
     unlockAdminMode,
     lockAdminMode,
+    activeTab,
+    setActiveTab,
     sheds,
     flocks,
     logs,
@@ -1302,6 +1637,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setSelectedFlockId,
     queuedLogs,
     pendingQueueCount,
+    messages,
+    sendMessage,
+    deleteMessage,
+    unreadChatCount,
+    markChatRead,
+    pendingChatAttachment,
+    setPendingChatAttachment,
+    discussInChat,
+    openReference,
+    openReferenceMeta,
+    setOpenReference,
+    latestIncomingMessage,
+    dismissIncomingToast,
+    enablePushNotifications,
     getComputedLogs,
     getFlockSummary,
     submitDailyLog,

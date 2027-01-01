@@ -10,6 +10,7 @@ import {
   Globe,
   Lock,
   LogOut,
+  MessageCircle,
   Pencil,
   ShieldCheck,
   Unlock,
@@ -24,18 +25,29 @@ interface NavProps {
 }
 
 export const AppNavigation: React.FC<NavProps> = ({ activeTab, onSelectTab }) => {
-  const { t, pendingQueueCount } = useFarmStore();
+  const { t, pendingQueueCount, unreadChatCount } = useFarmStore();
 
-  const tabs: Array<{ id: TabId; label: string; icon: React.ReactNode; badge?: number }> = [
-    { id: 'daily-log', label: t('tabDailyLog'), icon: <ClipboardEdit size={20} /> },
-    { id: 'calendar', label: t('tabCalendar'), icon: <CalendarDays size={20} /> },
-    { id: 'register', label: t('tabRegister'), icon: <BookOpen size={20} /> },
-    { id: 'dashboard', label: t('tabDashboard'), icon: <BarChart3 size={20} /> },
-    { id: 'compare', label: t('tabCompare'), icon: <GitCompare size={20} /> },
+  const tabs: Array<{ id: TabId; label: string; icon: React.ReactNode; badge?: string | number }> = [
+    { id: 'daily-log', label: t('tabDailyLog'), icon: <ClipboardEdit size={19} /> },
+    { id: 'calendar', label: t('tabCalendar'), icon: <CalendarDays size={19} /> },
+    { id: 'register', label: t('tabRegister'), icon: <BookOpen size={19} /> },
+    { id: 'dashboard', label: t('tabDashboard'), icon: <BarChart3 size={19} /> },
+    { id: 'compare', label: t('tabCompare'), icon: <GitCompare size={19} /> },
+    {
+      id: 'chat',
+      label: t('tabChat'),
+      icon: <MessageCircle size={19} />,
+      badge:
+        unreadChatCount > 0
+          ? unreadChatCount > 99
+            ? '99+'
+            : unreadChatCount
+          : undefined,
+    },
     {
       id: 'admin',
       label: t('tabAdmin'),
-      icon: <ShieldCheck size={20} />,
+      icon: <ShieldCheck size={19} />,
       badge: pendingQueueCount > 0 ? pendingQueueCount : undefined,
     },
   ];

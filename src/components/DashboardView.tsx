@@ -273,6 +273,8 @@ interface SurvivalGaugeProps {
   latestLoggedAgeDay: number;
   lang: 'en' | 'ur';
   atDayLabel: string;
+  onDiscuss?: () => void;
+  discussLabel?: string;
 }
 
 const SurvivalGauge: React.FC<SurvivalGaugeProps> = ({
@@ -281,6 +283,8 @@ const SurvivalGauge: React.FC<SurvivalGaugeProps> = ({
   latestLoggedAgeDay,
   lang,
   atDayLabel,
+  onDiscuss,
+  discussLabel,
 }) => {
   const clamped = Math.max(0, Math.min(100, survivalPct));
   const radius = 52;
@@ -381,6 +385,31 @@ const SurvivalGauge: React.FC<SurvivalGaugeProps> = ({
         {mortalityPct}% {lang === 'ur' ? 'اموات' : 'Mort.'}
         {latestLoggedAgeDay > 0 ? ` · ${atDayLabel} ${latestLoggedAgeDay}` : ''}
       </div>
+
+      {onDiscuss && (
+        <button
+          type="button"
+          className="tpf-dash-chip no-print"
+          onClick={onDiscuss}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 5,
+            padding: '4px 10px',
+            borderRadius: 9999,
+            border: '1px solid rgba(255,255,255,0.22)',
+            backgroundColor: 'rgba(255,255,255,0.1)',
+            color: '#E6F4EF',
+            fontSize: 11,
+            fontWeight: 600,
+            cursor: 'pointer',
+            marginTop: 2,
+          }}
+        >
+          <MessageCircle size={12} strokeWidth={2.2} />
+          <span>{discussLabel || 'Discuss'}</span>
+        </button>
+      )}
     </div>
   );
 };
@@ -397,6 +426,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
     setSelectedFlockId,
     getComputedLogs,
     getFlockSummary,
+    discussInChat,
   } = useFarmStore();
 
   const [rangeMode, setRangeMode] = useState<DateRangeMode>('all');
@@ -962,6 +992,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
               latestLoggedAgeDay={summary.latestLoggedAgeDay}
               lang={language}
               atDayLabel={t('atDay')}
+              discussLabel={t('chatDiscussInChat')}
+              onDiscuss={() =>
+                discussInChat({
+                  type: 'chart',
+                  chartKind: 'survival',
+                  flockId: activeFlock.id,
+                  label: `${activeFlock.flockNumber} · ${survivalPct.toFixed(1)}% ${language === 'ur' ? 'زندہ' : 'Survival'}`,
+                })
+              }
             />
           </div>
         </div>
@@ -1073,20 +1112,50 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
             <h3 style={{ margin: 0, fontFamily: FONT_DISPLAY, fontSize: 15.5, fontWeight: 700, color: '#181D1A' }}>
               {t('feedChartTitle')}
             </h3>
-            <span
-              style={{
-                ...monoStyle,
-                fontSize: 11,
-                fontWeight: 700,
-                padding: '4px 10px',
-                borderRadius: 9999,
-                backgroundColor: '#FFFBEB',
-                color: '#B45309',
-                border: '1px solid #FDE68A',
-              }}
-            >
-              {t('unitBags')} / {t('unitKg')}
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <span
+                style={{
+                  ...monoStyle,
+                  fontSize: 11,
+                  fontWeight: 700,
+                  padding: '4px 10px',
+                  borderRadius: 9999,
+                  backgroundColor: '#FFFBEB',
+                  color: '#B45309',
+                  border: '1px solid #FDE68A',
+                }}
+              >
+                {t('unitBags')} / {t('unitKg')}
+              </span>
+              <button
+                type="button"
+                className="tpf-dash-chip no-print"
+                onClick={() =>
+                  discussInChat({
+                    type: 'chart',
+                    chartKind: 'feed',
+                    flockId: activeFlock.id,
+                    label: `${activeFlock.flockNumber} · ${t('feedChartTitle')}`,
+                  })
+                }
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                  padding: '4px 10px',
+                  borderRadius: 9999,
+                  border: '1px solid #E2E5DF',
+                  backgroundColor: '#F4F5F0',
+                  color: '#0A4D3C',
+                  fontSize: 11.5,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                <MessageCircle size={12} strokeWidth={2.2} />
+                <span>{t('chatDiscussInChat')}</span>
+              </button>
+            </div>
           </div>
           <div style={{ height: 290, direction: 'ltr' }}>
             {chartData.length === 0 ? (
@@ -1171,20 +1240,50 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
             <h3 style={{ margin: 0, fontFamily: FONT_DISPLAY, fontSize: 15.5, fontWeight: 700, color: '#181D1A' }}>
               {t('mortalityChartTitle')}
             </h3>
-            <span
-              style={{
-                ...monoStyle,
-                fontSize: 11,
-                fontWeight: 700,
-                padding: '4px 10px',
-                borderRadius: 9999,
-                backgroundColor: '#FEF2F2',
-                color: '#B91C1C',
-                border: '1px solid #FECACA',
-              }}
-            >
-              {t('birdsShort')} / %
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <span
+                style={{
+                  ...monoStyle,
+                  fontSize: 11,
+                  fontWeight: 700,
+                  padding: '4px 10px',
+                  borderRadius: 9999,
+                  backgroundColor: '#FEF2F2',
+                  color: '#B91C1C',
+                  border: '1px solid #FECACA',
+                }}
+              >
+                {t('birdsShort')} / %
+              </span>
+              <button
+                type="button"
+                className="tpf-dash-chip no-print"
+                onClick={() =>
+                  discussInChat({
+                    type: 'chart',
+                    chartKind: 'mortality',
+                    flockId: activeFlock.id,
+                    label: `${activeFlock.flockNumber} · ${t('mortalityChartTitle')}`,
+                  })
+                }
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                  padding: '4px 10px',
+                  borderRadius: 9999,
+                  border: '1px solid #E2E5DF',
+                  backgroundColor: '#F4F5F0',
+                  color: '#0A4D3C',
+                  fontSize: 11.5,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                <MessageCircle size={12} strokeWidth={2.2} />
+                <span>{t('chatDiscussInChat')}</span>
+              </button>
+            </div>
           </div>
           <div style={{ height: 290, direction: 'ltr' }}>
             {chartData.length === 0 ? (

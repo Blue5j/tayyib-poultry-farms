@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, BookOpen } from 'lucide-react';
+import { AlertTriangle, BookOpen, MessageCircle } from 'lucide-react';
 import { getHealthTagLabel } from '../lib/i18n';
 import { useFarmStore } from '../lib/store';
 import type { UnitDisplay } from '../types';
@@ -23,6 +23,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
     t,
     getComputedLogs,
     getFlockSummary,
+    discussInChat,
   } = useFarmStore();
 
   const [unit, setUnit] = useState<UnitDisplay>('both');
@@ -341,12 +342,32 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                     )}
                   </td>
                   <td className="no-print">
-                    <ExportBar
-                      mode="single-log"
-                      flockId={selectedFlock.id}
-                      logId={row.id}
-                      compact
-                    />
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <ExportBar
+                        mode="single-log"
+                        flockId={selectedFlock.id}
+                        logId={row.id}
+                        compact
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-tonal"
+                        style={{ paddingInline: 10 }}
+                        onClick={() =>
+                          discussInChat({
+                            type: 'log',
+                            flockId: selectedFlock.id,
+                            logId: row.id,
+                            date: row.date,
+                            label: `${selectedFlock.flockNumber} · Day ${row.flockAgeDay} (${row.date})`,
+                          })
+                        }
+                        title={t('chatDiscussInChat')}
+                        aria-label={t('chatDiscussInChat')}
+                      >
+                        <MessageCircle size={14} />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))

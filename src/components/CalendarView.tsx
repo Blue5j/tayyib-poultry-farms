@@ -4,6 +4,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Flame,
+  MessageCircle,
   Pencil,
   Trophy,
 } from 'lucide-react';
@@ -34,7 +35,7 @@ function toIsoDate(year: number, monthIndex: number, day: number): string {
 }
 
 export const CalendarView: React.FC<CalendarViewProps> = ({ onSelectDateForLog }) => {
-  const { flocks, logs, language, t } = useFarmStore();
+  const { flocks, logs, language, t, discussInChat } = useFarmStore();
 
   const todayIso = getTodayIso();
   const [todayYear, todayMonth] = todayIso.split('-').map(Number);
@@ -304,16 +305,32 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onSelectDateForLog }
                 <div className="mono" style={{ fontWeight: 700, fontSize: 14 }}>
                   {selectedDayIso}
                 </div>
-                {onSelectDateForLog && selectedDayIso <= todayIso && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <button
                     type="button"
-                    className="btn btn-sm btn-primary"
-                    onClick={() => onSelectDateForLog(selectedDayIso)}
+                    className="btn btn-sm btn-tonal"
+                    onClick={() =>
+                      discussInChat({
+                        type: 'day',
+                        date: selectedDayIso,
+                        label: `Calendar · ${selectedDayIso}`,
+                      })
+                    }
                   >
-                    <Pencil size={13} />
-                    <span>{t('tabDailyLog')}</span>
+                    <MessageCircle size={13} />
+                    <span>{t('chatDiscussInChat')}</span>
                   </button>
-                )}
+                  {onSelectDateForLog && selectedDayIso <= todayIso && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      onClick={() => onSelectDateForLog(selectedDayIso)}
+                    >
+                      <Pencil size={13} />
+                      <span>{t('tabDailyLog')}</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
               {selectedDayLogs.length === 0 ? (

@@ -9,6 +9,7 @@ import {
   applyUserPermit,
   determineInitialEntryStatus,
   StoreProvider,
+  stripUndefined,
   useFarmStore,
   verifyAdminPassword,
 } from '../store';
@@ -451,5 +452,124 @@ describe('SRS Section 19 — Clean Start, Session Persistence, Queue, Permit, Ad
       flockNumber: 'FLK-2026-04',
       deletedLogsCount: 8,
     });
+  });
+
+  it('Firestore Sanitization Test: stripUndefined removes all undefined fields recursively across user profiles, queued logs, flocks, and chat messages', () => {
+    const rawPayload = {
+      uid: 'u1',
+      displayName: 'Test User',
+      photoURL: undefined,
+      permitted: false,
+      permittedAt: undefined,
+      permittedBy: undefined,
+      isAdmin: undefined,
+      nested: {
+        closureDate: undefined,
+        approvedByUid: undefined,
+        valid: 42,
+        deep: {
+          keep: 'yes',
+          drop: undefined,
+        },
+      },
+      arr: [{ a: 1, b: undefined }, { c: 'ok' }],
+      nullableField: null,
+    };
+
+    const cleaned = stripUndefined(rawPayload) as Record<string, unknown>;
+    expect('photoURL' in cleaned).toBe(false);
+    expect('permittedAt' in cleaned).toBe(false);
+    expect('permittedBy' in cleaned).toBe(false);
+    expect('isAdmin' in cleaned).toBe(false);
+    expect(cleaned.nullableField).toBeNull();
+    expect((cleaned.nested as Record<string, unknown>).valid).toBe(42);
+    expect('closureDate' in (cleaned.nested as Record<string, unknown>)).toBe(false);
+    expect('drop' in ((cleaned.nested as Record<string, unknown>).deep as Record<string, unknown>)).toBe(false);
+    expect('b' in ((cleaned.arr as Array<Record<string, unknown>>)[0])).toBe(false);
+    expect(JSON.stringify(cleaned)).not.toContain('undefined');
+  });
+
+  it('Team Chat Test: sendMessage, attachment persistence, unreadChatCount/markChatRead, and deleteMessage permissions', async () => {
+    const wrapper: React.FC<{ children: React.ReactNode }> = ({ children }) =>
+      React.createElement(StoreProvider, null, children);
+
+    const firstMount = renderHook(() => useFarmStore(), { wrapper });
+
+    // User 1 (Ashraf) signs in and sends 2 messages (1 plain, 1 linked to a chart)
+    act(() => {
+      firstMount.result.current.signInDemoUser('supervisor');
+    });
+
+    await act(async () => {
+      await firstMount.result.current.sendMessage('Morning feed check complete!');
+    });
+    await act(async () => {
+      await firstMount.result.current.sendMessage('Look at this feed curve', {
+        type: 'chart',
+        label: 'FLK-2027-01 · Feed Chart',
+        flockId: 'flk-2027-01',
+        chartKind: 'feed',
+      });
+    });
+
+    expect(firstMount.result.current.messages).toHaveLength(2);
+    expect(firstMount.result.current.messages[1].attachment?.type).toBe('chart');
+    expect(firstMount.result.current.messages[1].attachment?.chartKind).toBe('feed');
+    // Sender's own messages do not count as unread for sender
+    expect(firstMount.result.current.unreadChatCount).toBe(0);
+
+    const msg1Id = firstMount.result.current.messages[0].id;
+    const msg2Id = firstMount.result.current.messages[1].id;
+
+    // Remount & switch to User 2 (Bilal / new-employee) -> sees persisted messages & unreadChatCount === 2
+    firstMount.unmount();
+    const secondMount = renderHook(() => useFarmStore(), { wrapper });
+
+    await act(async () => {
+      await secondMount.result.current.signOut();
+    });
+    act(() => {
+      secondMount.result.current.signInDemoUser('new-employee');
+    });
+
+    expect(secondMount.result.current.messages).toHaveLength(2);
+    expect(secondMount.result.current.messages[1].attachment?.label).toBe('FLK-2027-01 · Feed Chart');
+    expect(secondMount.result.current.unreadChatCount).toBe(2);
+
+    // markChatRead clears unread count to 0
+    act(() => {
+      secondMount.result.current.markChatRead();
+    });
+    expect(secondMount.result.current.unreadChatCount).toBe(0);
+
+    // Non-admin Bilal CANNOT delete Ashraf's message
+    await act(async () => {
+      try {
+        await secondMount.result.current.deleteMessage(msg1Id);
+      } catch {
+        // expected rejection or no-op
+      }
+    });
+    expect(secondMount.result.current.messages.some((m) => m.id === msg1Id)).toBe(true);
+
+    // Bilal CAN send and delete his own message
+    await act(async () => {
+      await secondMount.result.current.sendMessage('My own message');
+    });
+    const ownMsg = secondMount.result.current.messages.find((m) => m.text === 'My own message')!;
+    expect(ownMsg).toBeDefined();
+    await act(async () => {
+      await secondMount.result.current.deleteMessage(ownMsg.id);
+    });
+    expect(secondMount.result.current.messages.some((m) => m.id === ownMsg.id)).toBe(false);
+
+    // Admin Mode CAN delete any user's message
+    act(() => {
+      expect(secondMount.result.current.unlockAdminMode('muhammad1numan1ahsan')).toBe(true);
+    });
+    await act(async () => {
+      await secondMount.result.current.deleteMessage(msg2Id);
+    });
+    expect(secondMount.result.current.messages.some((m) => m.id === msg2Id)).toBe(false);
   });
 });

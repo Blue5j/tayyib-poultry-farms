@@ -9,10 +9,10 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Award, GitCompare } from 'lucide-react';
+import { Award, GitCompare, MessageCircle } from 'lucide-react';
 import { buildAgeComparisonDataset } from '../lib/calculations';
 import { useFarmStore } from '../lib/store';
-import type { ComparisonPoint, Flock, FlockSummary } from '../types';
+import type { ChatChartKind, ComparisonPoint, Flock, FlockSummary } from '../types';
 import { ExportBar } from './ExportBar';
 
 type CompareMetric =
@@ -175,7 +175,7 @@ const CompareTooltip: React.FC<CompareTooltipProps> = ({
 };
 
 export const CompareView: React.FC = () => {
-  const { flocks, logs, settings, language, t, getFlockSummary } = useFarmStore();
+  const { flocks, logs, settings, language, t, getFlockSummary, discussInChat } = useFarmStore();
 
   const [selectedIds, setSelectedIds] = useState<string[]>(() =>
     flocks.slice(0, 4).map((f) => f.id)
@@ -367,7 +367,47 @@ export const CompareView: React.FC = () => {
               {t('compareSubtitle')}
             </p>
           </div>
-          <ExportBar mode="comparison" selectedFlockIds={selectedIds} compact onDark />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="tpf-compare-chip no-print"
+              onClick={() => {
+                const kindMap: Record<CompareMetric, ChatChartKind> = {
+                  feedPerBirdKg: 'feedPerBird',
+                  cumMortalityPct: 'cumMortalityPct',
+                  dailyFeedBags: 'dailyFeed',
+                  cumFeedBags: 'cumFeed',
+                };
+                discussInChat({
+                  type: 'comparison',
+                  flockIds: selectedIds,
+                  chartKind: kindMap[metric],
+                  label: `${t('compareTitle')} · ${activeMetricMeta.label} (${selectedFlocks
+                    .map((f) => f.flockNumber)
+                    .join(', ')})`,
+                });
+              }}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '0 14px',
+                height: 34,
+                borderRadius: 9999,
+                border: '1px solid rgba(255,255,255,0.22)',
+                backgroundColor: 'rgba(255,255,255,0.14)',
+                color: '#FFFFFF',
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <MessageCircle size={13} strokeWidth={2.2} />
+              <span>{t('chatDiscussInChat')}</span>
+            </button>
+            <ExportBar mode="comparison" selectedFlockIds={selectedIds} compact onDark />
+          </div>
         </div>
 
         {/* Multi-Flock Shape-Morphing Chips */}

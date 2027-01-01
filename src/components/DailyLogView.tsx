@@ -7,6 +7,7 @@ import {
   Clock,
   CloudRain,
   HeartPulse,
+  MessageCircle,
   MessageSquarePlus,
   MessageSquareShare,
   Pill,
@@ -70,6 +71,7 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
     getComputedLogs,
     getFlockSummary,
     submitDailyLog,
+    discussInChat,
   } = useFarmStore();
 
   const selectedFlock = useMemo(
@@ -909,12 +911,31 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
           </button>
 
           {existingForDate && (
-            <ExportBar
-              mode="single-log"
-              flockId={selectedFlock.id}
-              logId={existingForDate.id}
-              compact
-            />
+            <>
+              <ExportBar
+                mode="single-log"
+                flockId={selectedFlock.id}
+                logId={existingForDate.id}
+                compact
+              />
+              <button
+                type="button"
+                className="btn btn-sm btn-tonal"
+                onClick={() =>
+                  discussInChat({
+                    type: 'log',
+                    flockId: selectedFlock.id,
+                    logId: existingForDate.id,
+                    date: existingForDate.date,
+                    label: `${selectedFlock.flockNumber} · Day ${existingForDate.flockAgeDay} (${existingForDate.date})`,
+                  })
+                }
+                title={t('chatDiscussInChat')}
+              >
+                <MessageCircle size={15} />
+                <span>{t('chatDiscussInChat')}</span>
+              </button>
+            </>
           )}
         </div>
       </form>
@@ -1009,12 +1030,32 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
                         )}
                       </td>
                       <td className="no-print" onClick={(e) => e.stopPropagation()}>
-                        <ExportBar
-                          mode="single-log"
-                          flockId={selectedFlock.id}
-                          logId={row.id}
-                          compact
-                        />
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <ExportBar
+                            mode="single-log"
+                            flockId={selectedFlock.id}
+                            logId={row.id}
+                            compact
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-tonal"
+                            style={{ paddingInline: 10 }}
+                            onClick={() =>
+                              discussInChat({
+                                type: 'log',
+                                flockId: selectedFlock.id,
+                                logId: row.id,
+                                date: row.date,
+                                label: `${selectedFlock.flockNumber} · Day ${row.flockAgeDay} (${row.date})`,
+                              })
+                            }
+                            title={t('chatDiscussInChat')}
+                            aria-label={t('chatDiscussInChat')}
+                          >
+                            <MessageCircle size={14} />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))
