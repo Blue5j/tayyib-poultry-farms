@@ -1,7 +1,28 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Globe, LogIn, Settings, UserCheck, UserPlus } from 'lucide-react';
+import { AlertTriangle, Globe, Settings, UserCheck, UserPlus } from 'lucide-react';
 import { useFarmStore } from '../lib/store';
 import type { FirebaseWebConfig } from '../types';
+
+const GoogleMark: React.FC = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+    <path
+      fill="#4285F4"
+      d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65z"
+    />
+    <path
+      fill="#34A853"
+      d="M12 24c3.24 0 5.95-1.07 7.93-2.9l-3.87-3a7.17 7.17 0 0 1-10.67-3.77H1.4v3.09A12 12 0 0 0 12 24z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M5.39 14.33a7.21 7.21 0 0 1 0-4.66V6.58H1.4a12 12 0 0 0 0 10.84l3.99-3.09z"
+    />
+    <path
+      fill="#EA4335"
+      d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.4 6.58l3.99 3.09A7.16 7.16 0 0 1 12 4.75z"
+    />
+  </svg>
+);
 
 export const AuthGate: React.FC = () => {
   const {
@@ -60,20 +81,20 @@ export const AuthGate: React.FC = () => {
     <div className="auth-page">
       <div className="auth-card">
         <div className="auth-card-head">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
-            <div>
-              <div className="mono" style={{ fontSize: 11, color: '#d97706', fontWeight: 700, letterSpacing: '0.08em' }}>
-                TPF · VEHARI LEDGER
-              </div>
-              <h1 style={{ margin: '4px 0 2px', fontSize: 20, fontWeight: 700 }}>
-                {t('farmTitle')}
-              </h1>
-              <div style={{ fontSize: 12, color: '#d6d1c4' }}>{t('appSubtitle')}</div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+            <div className="brand-stamp" aria-hidden="true">
+              TPF
             </div>
-            <button type="button" className="hdr-btn" onClick={toggleLanguage}>
+            <button type="button" className="hdr-pill" onClick={toggleLanguage}>
               <Globe size={14} />
               <span>{t('languageToggle')}</span>
             </button>
+          </div>
+          <h1 style={{ margin: '0 0 4px', fontSize: 22, fontWeight: 600, color: 'var(--ink)' }}>
+            {t('farmTitle')}
+          </h1>
+          <div style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>
+            {t('farmFullLocation')} · {t('appSubtitle')}
           </div>
         </div>
 
@@ -91,46 +112,49 @@ export const AuthGate: React.FC = () => {
 
           <button
             type="button"
-            className="btn btn-primary"
+            className="google-signin-btn"
             onClick={handleGoogleSignIn}
             disabled={loading || !isFirebaseLive}
-            style={{ width: '100%' }}
           >
-            <LogIn size={18} />
+            <GoogleMark />
             <span>{loading ? '...' : t('signInWithGoogle')}</span>
           </button>
 
           {!isFirebaseLive && (
             <>
+              <div className="auth-divider">
+                <span>{language === 'ur' ? 'لوکل ڈیمو' : 'Local ledger mode'}</span>
+              </div>
+
               <div className="notice-box notice-warn" style={{ marginBottom: 0 }}>
                 <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
                 <div>
-                  <div style={{ fontWeight: 700 }}>{t('demoModeNotice')}</div>
+                  <div style={{ fontWeight: 600 }}>{t('demoModeNotice')}</div>
                   <div style={{ fontSize: 12, marginTop: 2 }}>
                     {language === 'ur'
                       ? 'آپ فوری طور پر لوکل رجسٹر موڈ میں کام کر سکتے ہیں یا نیچے فائر بیس ویب کنفیگ درج کر سکتے ہیں۔'
-                      : 'Sign in with a local ledger profile below, or enter your Firebase Web App config to enable live Google Sign-In & cloud sync.'}
+                      : 'Sign in with a local profile below, or configure Firebase Web App settings to enable cloud sync.'}
                   </div>
                 </div>
               </div>
 
               <button
                 type="button"
-                className="btn btn-feed"
+                className="btn btn-primary btn-pill"
                 onClick={() => signInDemoUser('supervisor')}
                 style={{ width: '100%' }}
               >
-                <UserCheck size={18} />
+                <UserCheck size={17} />
                 <span>{t('continueDemoSupervisor')}</span>
               </button>
 
               <button
                 type="button"
-                className="btn"
+                className="btn btn-pill"
                 onClick={() => signInDemoUser('new-employee')}
                 style={{ width: '100%' }}
               >
-                <UserPlus size={18} />
+                <UserPlus size={17} />
                 <span>{t('continueDemoNewUser')}</span>
               </button>
 
@@ -138,7 +162,7 @@ export const AuthGate: React.FC = () => {
                 type="button"
                 className="btn btn-sm"
                 onClick={() => setShowConfigForm((v) => !v)}
-                style={{ width: '100%', borderStyle: 'dashed' }}
+                style={{ width: '100%', borderStyle: 'dashed', color: 'var(--ink-secondary)' }}
               >
                 <Settings size={14} />
                 <span>{t('configureFirebase')}</span>
@@ -150,12 +174,13 @@ export const AuthGate: React.FC = () => {
             <form
               onSubmit={handleSaveConfig}
               style={{
-                border: '1.5px solid var(--border-strong)',
-                padding: 12,
-                backgroundColor: 'var(--bg-paper)',
+                border: '1px solid var(--border)',
+                borderRadius: 'var(--radius-card)',
+                padding: 14,
+                backgroundColor: 'var(--bg-canvas)',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 8,
+                gap: 10,
               }}
             >
               <div className="field">
@@ -196,7 +221,7 @@ export const AuthGate: React.FC = () => {
                   placeholder="1:...:web:..."
                 />
               </div>
-              <button type="submit" className="btn btn-sm btn-primary">
+              <button type="submit" className="btn btn-sm btn-primary btn-pill">
                 {t('saveFirebaseConfig')}
               </button>
             </form>

@@ -59,71 +59,75 @@ export const Header: React.FC<HeaderProps> = ({
 
   const farmTitle = language === 'ur' ? settings.farmNameUr : settings.farmName;
   const farmLoc = language === 'ur' ? settings.locationUr : settings.location;
+  const userInitial = (currentUser?.displayName || 'U').trim().charAt(0).toUpperCase();
 
   return (
-    <header className="no-print">
-      <div className="top-header">
-        <div className="top-header-inner">
-          <div className="brand-block">
-            <div className="brand-stamp" aria-hidden="true">
-              TPF
-            </div>
-            <div>
-              <h1 className="brand-title">
-                {farmTitle} · {farmLoc}
-              </h1>
-              <div className="brand-sub">{t('appSubtitle')}</div>
-            </div>
+    <header className="app-header no-print">
+      <div className="top-header-inner">
+        <div className="brand-block">
+          <div className="brand-stamp" aria-hidden="true">
+            TPF
           </div>
-
-          <div className="header-controls">
-            <span className="sync-pill" title={`Sync: ${syncLabel}`}>
-              <span className={`sync-dot sync-dot-${syncStatus}`} />
-              <span>{syncLabel}</span>
-            </span>
-
-            <button
-              type="button"
-              className="hdr-btn"
-              onClick={toggleLanguage}
-              aria-label="Toggle Language"
-            >
-              <Globe size={14} />
-              <span>{t('languageToggle')}</span>
-            </button>
-
-            <button
-              type="button"
-              className={`hdr-btn ${isAdminMode ? 'hdr-btn-admin-on' : ''}`}
-              onClick={() => {
-                if (isAdminMode) {
-                  lockAdminMode();
-                } else {
-                  onRequestAdminUnlock();
-                }
-              }}
-            >
-              {isAdminMode ? <Unlock size={14} /> : <Lock size={14} />}
-              <span>{isAdminMode ? t('adminOn') : t('adminOff')}</span>
-            </button>
-
-            {currentUser && (
-              <div className="user-chip">
-                <span>{currentUser.displayName}</span>
-                <button
-                  type="button"
-                  className="hdr-btn"
-                  onClick={() => void signOut()}
-                  title={t('signOut')}
-                  aria-label={t('signOut')}
-                  style={{ minHeight: 30, padding: '4px 8px' }}
-                >
-                  <LogOut size={13} />
-                  <span>{t('signOut')}</span>
-                </button>
-              </div>
-            )}
+          <div>
+            <h1 className="brand-title">
+              {farmTitle} · {farmLoc}
+            </h1>
+            <div className="brand-sub">{t('appSubtitle')}</div>
           </div>
+        </div>
+
+        <div className="header-controls">
+          <span className={`sync-pill sync-pill-${syncStatus}`} title={`Sync: ${syncLabel}`}>
+            <span className={`sync-dot sync-dot-${syncStatus}`} />
+            <span>{syncLabel}</span>
+          </span>
+
+          <button
+            type="button"
+            className="hdr-pill"
+            onClick={toggleLanguage}
+            aria-label="Toggle Language"
+          >
+            <Globe size={14} />
+            <span>{t('languageToggle')}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`hdr-pill ${isAdminMode ? 'hdr-pill-admin-on' : ''}`}
+            onClick={() => {
+              if (isAdminMode) {
+                lockAdminMode();
+              } else {
+                onRequestAdminUnlock();
+              }
+            }}
+          >
+            {isAdminMode ? <Unlock size={14} /> : <Lock size={14} />}
+            <span>{isAdminMode ? t('adminOn') : t('adminOff')}</span>
+          </button>
+
+          {currentUser && (
+            <div className="user-chip">
+              <span className="user-avatar" aria-hidden="true">
+                {userInitial}
+              </span>
+              <span style={{ fontWeight: 500, color: 'var(--ink)' }}>
+                {currentUser.displayName}
+              </span>
+              <button
+                type="button"
+                className="hdr-pill"
+                onClick={() => void signOut()}
+                title={t('signOut')}
+                aria-label={t('signOut')}
+                style={{ minHeight: 30, padding: '4px 10px' }}
+              >
+                <LogOut size={13} />
+                <span>{t('signOut')}</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

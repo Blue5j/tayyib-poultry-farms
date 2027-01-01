@@ -274,7 +274,7 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
             <Calendar size={16} />
             <span>{t('tabDailyLog')}</span>
           </h2>
-          <span className="mono" style={{ fontSize: 12, fontWeight: 600 }}>
+          <span className="badge badge-neutral mono">
             {selectedFlock.shedName} · {selectedFlock.flockNumber}
           </span>
         </div>
@@ -562,14 +562,19 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
 
           {/* Action Buttons */}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <button type="submit" className="btn btn-primary" disabled={saving} style={{ flex: '1 1 200px' }}>
+            <button
+              type="submit"
+              className="btn btn-primary btn-pill"
+              disabled={saving}
+              style={{ flex: '1 1 200px' }}
+            >
               <Save size={17} />
               <span>{existingForDate ? t('updateEntry') : t('saveEntry')}</span>
             </button>
 
             <button
               type="button"
-              className="btn btn-feed"
+              className="btn btn-tonal btn-pill"
               onClick={handleShareWhatsApp}
               disabled={computedLogs.length === 0}
               style={{ flex: '0 1 auto' }}

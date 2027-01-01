@@ -20,37 +20,39 @@ type CompareMetric =
   | 'dailyFeedBags'
   | 'cumFeedBags';
 
-const FONT_MONO = "'IBM Plex Mono', monospace";
+const FONT_MONO = "'Roboto Mono', monospace";
 
 const FLOCK_LINE_COLORS = [
-  '#166534', // Flock 1: Agricultural Green
-  '#1D4ED8', // Flock 2: Technical Blue
-  '#B45309', // Flock 3: Industrial Ochre
-  '#7C2D12', // Flock 4: Deep Rust
-  '#581C87', // Fallback 5
-  '#1A1917', // Fallback 6
+  '#0D6E52', // Primary Agricultural Teal-Green
+  '#1A73E8', // Enterprise Blue
+  '#E37400', // Warm Amber
+  '#9334E6', // Plum Purple
+  '#137333', // Fallback 5
+  '#5F6368', // Fallback 6
 ];
 
-const panelStyle: React.CSSProperties = {
+const cardStyle: React.CSSProperties = {
   backgroundColor: '#FFFFFF',
-  border: '1px solid #1A1917',
-  borderRadius: 0,
+  border: '1px solid #DADCE0',
+  borderRadius: 12,
+  boxShadow: '0 1px 2px rgba(60, 64, 67, 0.08)',
 };
 
-const sectionHeaderStyle: React.CSSProperties = {
-  padding: '8px 12px',
-  backgroundColor: '#F4F1EA',
-  borderBottom: '1px solid #1A1917',
-  fontSize: 12,
-  fontWeight: 700,
-  textTransform: 'uppercase',
-  letterSpacing: '0.04em',
-  color: '#1A1917',
+const cardHeaderStyle: React.CSSProperties = {
+  padding: '16px 20px',
+  borderBottom: '1px solid #E8EAED',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
-  gap: 8,
+  gap: 12,
   flexWrap: 'wrap',
+};
+
+const cardTitleStyle: React.CSSProperties = {
+  fontSize: 15,
+  fontWeight: 600,
+  color: '#202124',
+  margin: 0,
 };
 
 const monoStyle: React.CSSProperties = {
@@ -90,26 +92,27 @@ const CompareTooltip: React.FC<CompareTooltipProps> = ({
     <div
       style={{
         backgroundColor: '#FFFFFF',
-        border: '1px solid #1A1917',
-        borderRadius: 0,
-        padding: '8px 10px',
+        border: '1px solid #DADCE0',
+        borderRadius: 8,
+        boxShadow: '0 4px 12px rgba(60, 64, 67, 0.15)',
+        padding: '10px 12px',
         fontSize: 12,
-        color: '#1A1917',
-        minWidth: 210,
+        color: '#202124',
+        minWidth: 220,
       }}
     >
       <div
         style={{
           ...monoStyle,
-          fontWeight: 700,
-          borderBottom: '1px solid #D6D1C4',
-          paddingBottom: 4,
-          marginBottom: 6,
+          fontWeight: 600,
+          borderBottom: '1px solid #E8EAED',
+          paddingBottom: 6,
+          marginBottom: 8,
         }}
       >
         {dayLabel} {point.day}
       </div>
-      <div style={{ display: 'grid', gap: 4 }}>
+      <div style={{ display: 'grid', gap: 6 }}>
         {payload.map((entry) => {
           const flockId = String(entry.dataKey);
           const metrics = point.flocks[flockId];
@@ -123,11 +126,12 @@ const CompareTooltip: React.FC<CompareTooltipProps> = ({
                 gap: 12,
               }}
             >
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontWeight: 500 }}>
                 <span
                   style={{
-                    width: 10,
-                    height: 10,
+                    width: 8,
+                    height: 8,
+                    borderRadius: 9999,
                     backgroundColor: entry.color,
                     display: 'inline-block',
                     flexShrink: 0,
@@ -135,10 +139,10 @@ const CompareTooltip: React.FC<CompareTooltipProps> = ({
                 />
                 <span>{entry.name}</span>
               </span>
-              <span style={{ ...monoStyle, fontWeight: 700 }}>
+              <span style={{ ...monoStyle, fontWeight: 600 }}>
                 {formatMetricValue(metric, entry.value)}
                 {metrics?.date ? (
-                  <span style={{ fontSize: 10, color: '#57534E', fontWeight: 400, marginInlineStart: 6 }}>
+                  <span style={{ fontSize: 10, color: '#80868B', fontWeight: 400, marginInlineStart: 6 }}>
                     ({metrics.date})
                   </span>
                 ) : null}
@@ -159,7 +163,6 @@ export const CompareView: React.FC = () => {
   );
   const [metric, setMetric] = useState<CompareMetric>('feedPerBirdKg');
 
-  // Keep selectedIds valid if flocks list changes (e.g., new flock added or demo reset)
   useEffect(() => {
     setSelectedIds((prev) => {
       const valid = prev.filter((id) => flocks.some((f) => f.id === id));
@@ -171,7 +174,7 @@ export const CompareView: React.FC = () => {
   const toggleFlock = (flockId: string) => {
     setSelectedIds((prev) => {
       if (prev.includes(flockId)) {
-        if (prev.length === 1) return prev; // Keep at least 1 selected
+        if (prev.length === 1) return prev;
         return prev.filter((id) => id !== flockId);
       }
       return [...prev, flockId];
@@ -226,49 +229,33 @@ export const CompareView: React.FC = () => {
     [selectedFlocks, getFlockSummary]
   );
 
-  const metricOptions: Array<{ id: CompareMetric; label: string; unit: string }> = [
-    { id: 'feedPerBirdKg', label: t('metricFeedPerBird'), unit: 'kg/bird' },
-    { id: 'cumMortalityPct', label: t('metricCumMortPct'), unit: '%' },
-    { id: 'dailyFeedBags', label: t('metricDailyFeed'), unit: t('bagsShort') },
-    { id: 'cumFeedBags', label: t('metricCumFeed'), unit: t('bagsShort') },
+  const metricOptions: Array<{ id: CompareMetric; label: string }> = [
+    { id: 'feedPerBirdKg', label: t('metricFeedPerBird') },
+    { id: 'cumMortalityPct', label: t('metricCumMortPct') },
+    { id: 'dailyFeedBags', label: t('metricDailyFeed') },
+    { id: 'cumFeedBags', label: t('metricCumFeed') },
   ];
 
   const activeMetricMeta = metricOptions.find((m) => m.id === metric) ?? metricOptions[0];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      {/* Header & Flock Multi-Select */}
-      <section style={panelStyle}>
-        <div style={sectionHeaderStyle}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      {/* Header, Multi-Flock Filter Chips & Metric Segmented Pills */}
+      <section style={cardStyle}>
+        <div style={cardHeaderStyle}>
           <div>
-            <div>{t('compareTitle')}</div>
-            <div
-              style={{
-                fontSize: 11,
-                fontWeight: 500,
-                textTransform: 'none',
-                letterSpacing: 0,
-                color: '#57534E',
-                marginTop: 2,
-              }}
-            >
+            <h2 style={{ ...cardTitleStyle, fontSize: 16 }}>{t('compareTitle')}</h2>
+            <p style={{ margin: '4px 0 0', fontSize: 13, color: '#5F6368' }}>
               {t('compareSubtitle')}
-            </div>
+            </p>
           </div>
           <ExportBar mode="comparison" selectedFlockIds={selectedIds} />
         </div>
 
-        <div style={{ padding: '10px 12px', borderBottom: '1px solid #1A1917' }}>
-          <div
-            style={{
-              fontSize: 11,
-              fontWeight: 700,
-              textTransform: 'uppercase',
-              color: '#57534E',
-              marginBottom: 8,
-            }}
-          >
-            {t('selectFlocksToCompare')}:
+        {/* Multi-Flock Filter Chips */}
+        <div style={{ padding: '14px 20px', borderBottom: '1px solid #E8EAED' }}>
+          <div style={{ fontSize: 12, fontWeight: 500, color: '#5F6368', marginBottom: 10 }}>
+            {t('selectFlocksToCompare')}
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {flocks.map((flock) => {
@@ -281,12 +268,15 @@ export const CompareView: React.FC = () => {
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: 8,
-                    padding: '7px 10px',
-                    minHeight: 38,
-                    border: checked ? `2px solid ${swatch}` : '1px solid #D6D1C4',
-                    backgroundColor: checked ? '#F4F1EA' : '#FFFFFF',
+                    padding: '6px 14px',
+                    minHeight: 36,
+                    borderRadius: 9999,
+                    border: checked ? `1.5px solid ${swatch}` : '1px solid #DADCE0',
+                    backgroundColor: checked ? '#F8F9FA' : '#FFFFFF',
                     cursor: 'pointer',
-                    fontSize: 12,
+                    fontSize: 13,
+                    color: '#202124',
+                    transition: 'border-color 150ms ease, background-color 150ms ease',
                   }}
                 >
                   <input
@@ -297,27 +287,24 @@ export const CompareView: React.FC = () => {
                   />
                   <span
                     style={{
-                      width: 10,
-                      height: 10,
+                      width: 9,
+                      height: 9,
+                      borderRadius: 9999,
                       backgroundColor: swatch,
                       display: 'inline-block',
                       flexShrink: 0,
                     }}
                   />
-                  <span style={{ ...monoStyle, fontWeight: 700 }}>{flock.flockNumber}</span>
-                  <span style={{ color: '#57534E' }}>{flock.shedName}</span>
+                  <span style={{ ...monoStyle, fontWeight: 600 }}>{flock.flockNumber}</span>
+                  <span style={{ color: '#5F6368', fontSize: 12 }}>{flock.shedName}</span>
                   <span
                     style={{
-                      fontSize: 10,
-                      fontWeight: 700,
-                      textTransform: 'uppercase',
-                      padding: '1px 5px',
-                      border:
-                        flock.status === 'active'
-                          ? '1px solid #166534'
-                          : '1px solid #57534E',
-                      color: flock.status === 'active' ? '#166534' : '#57534E',
-                      backgroundColor: flock.status === 'active' ? '#ECFDF3' : '#FFFFFF',
+                      fontSize: 11,
+                      fontWeight: 600,
+                      padding: '2px 8px',
+                      borderRadius: 9999,
+                      color: flock.status === 'active' ? '#137333' : '#5F6368',
+                      backgroundColor: flock.status === 'active' ? '#E6F4EA' : '#F1F3F4',
                     }}
                   >
                     {flock.status === 'active' ? t('statusActive') : t('statusClosed')}
@@ -328,78 +315,87 @@ export const CompareView: React.FC = () => {
           </div>
         </div>
 
-        {/* Metric Switcher */}
+        {/* Segmented Metric Toggle Pills */}
         <div
           className="no-print"
           style={{
-            padding: '10px 12px',
-            backgroundColor: '#F4F1EA',
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 6,
+            padding: '12px 20px',
+            backgroundColor: '#F8F9FA',
+            borderBottomLeftRadius: 12,
+            borderBottomRightRadius: 12,
           }}
         >
-          {metricOptions.map((opt) => {
-            const active = metric === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setMetric(opt.id)}
-                style={{
-                  padding: '7px 12px',
-                  minHeight: 36,
-                  fontSize: 12,
-                  fontWeight: 700,
-                  border: '1px solid #1A1917',
-                  borderRadius: 0,
-                  cursor: 'pointer',
-                  backgroundColor: active ? '#1A1917' : '#FFFFFF',
-                  color: active ? '#F4F1EA' : '#1A1917',
-                  borderBottom: active ? '3px solid #B45309' : '1px solid #1A1917',
-                }}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
+          <div
+            style={{
+              display: 'inline-flex',
+              flexWrap: 'wrap',
+              gap: 4,
+              padding: 4,
+              backgroundColor: '#E8EAED',
+              borderRadius: 9999,
+            }}
+          >
+            {metricOptions.map((opt) => {
+              const active = metric === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setMetric(opt.id)}
+                  style={{
+                    padding: '7px 14px',
+                    fontSize: 12.5,
+                    fontWeight: active ? 600 : 500,
+                    border: 'none',
+                    borderRadius: 9999,
+                    cursor: 'pointer',
+                    backgroundColor: active ? '#FFFFFF' : 'transparent',
+                    color: active ? '#0D6E52' : '#5F6368',
+                    boxShadow: active ? '0 1px 2px rgba(60, 64, 67, 0.14)' : 'none',
+                  }}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </section>
 
       {/* Age-Based Comparison LineChart */}
-      <section style={panelStyle}>
-        <div style={sectionHeaderStyle}>
-          <span>{activeMetricMeta.label}</span>
-          <span style={{ ...monoStyle, fontSize: 11, color: '#57534E' }}>
+      <section style={cardStyle}>
+        <div style={cardHeaderStyle}>
+          <h3 style={cardTitleStyle}>{activeMetricMeta.label}</h3>
+          <span style={{ ...monoStyle, fontSize: 12, color: '#5F6368' }}>
             {language === 'ur' ? 'عمر کے دن (Day 1 → N)' : 'Aligned by Flock Age (Day 1 → N)'}
           </span>
         </div>
 
-        <div style={{ padding: '14px 12px 10px 6px', height: 320, direction: 'ltr' }}>
+        <div style={{ padding: '18px 16px 14px 6px', height: 330, direction: 'ltr' }}>
           {chartData.length === 0 ? (
-            <div style={{ padding: 24, textAlign: 'center', fontSize: 13, color: '#57534E' }}>
+            <div style={{ padding: 24, textAlign: 'center', fontSize: 13, color: '#5F6368' }}>
               {t('noLogsYet')}
             </div>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData} margin={{ top: 8, right: 16, bottom: 4, left: 4 }}>
-                <CartesianGrid stroke="#D6D1C4" strokeDasharray="2 2" />
+                <CartesianGrid stroke="#E8EAED" strokeDasharray="3 3" vertical={false} />
                 <XAxis
                   dataKey="dayLabel"
-                  tick={{ fill: '#1A1917', fontSize: 11, fontFamily: FONT_MONO }}
-                  stroke="#1A1917"
+                  tick={{ fill: '#5F6368', fontSize: 11, fontFamily: FONT_MONO }}
+                  axisLine={false}
+                  tickLine={false}
                 />
                 <YAxis
-                  tick={{ fill: '#1A1917', fontSize: 11, fontFamily: FONT_MONO }}
-                  stroke="#1A1917"
+                  tick={{ fill: '#5F6368', fontSize: 11, fontFamily: FONT_MONO }}
+                  axisLine={false}
+                  tickLine={false}
                   width={48}
                 />
                 <Tooltip
-                  content={
-                    <CompareTooltip metric={metric} dayLabel={t('dayLabel')} />
-                  }
+                  content={<CompareTooltip metric={metric} dayLabel={t('dayLabel')} />}
                 />
-                <Legend wrapperStyle={{ fontSize: 12, fontFamily: FONT_MONO }} />
+                <Legend wrapperStyle={{ fontSize: 12, paddingTop: 6 }} />
                 {selectedFlocks.map((flock) => (
                   <Line
                     key={flock.id}
@@ -409,7 +405,7 @@ export const CompareView: React.FC = () => {
                     stroke={colorMap[flock.id]}
                     strokeWidth={2.5}
                     dot={{ r: 3.5, fill: colorMap[flock.id], strokeWidth: 0 }}
-                    activeDot={{ r: 5.5 }}
+                    activeDot={{ r: 6, stroke: '#FFFFFF', strokeWidth: 2 }}
                     connectNulls
                   />
                 ))}
@@ -419,11 +415,22 @@ export const CompareView: React.FC = () => {
         </div>
       </section>
 
-      {/* Summary Comparison Table */}
-      <section style={panelStyle}>
-        <div style={sectionHeaderStyle}>
-          <span>{language === 'ur' ? 'فلاک کارکردگی کا خلاصہ جدول' : 'Flock Summary Comparison Table'}</span>
-          <span style={{ ...monoStyle, fontSize: 11, color: '#57534E' }}>
+      {/* Google-Sheets-Style 9-Column Summary Comparison Table */}
+      <section style={{ ...cardStyle, overflow: 'hidden' }}>
+        <div style={cardHeaderStyle}>
+          <h3 style={cardTitleStyle}>
+            {language === 'ur' ? 'فلاک کارکردگی کا خلاصہ جدول' : 'Flock performance summary'}
+          </h3>
+          <span
+            style={{
+              ...monoStyle,
+              fontSize: 12,
+              color: '#5F6368',
+              padding: '3px 10px',
+              borderRadius: 9999,
+              backgroundColor: '#F1F3F4',
+            }}
+          >
             {summaries.length} {language === 'ur' ? 'فلاکس' : 'flocks'}
           </span>
         </div>
@@ -433,12 +440,12 @@ export const CompareView: React.FC = () => {
             style={{
               width: '100%',
               borderCollapse: 'collapse',
-              fontSize: 12,
-              minWidth: 760,
+              fontSize: 13,
+              minWidth: 780,
             }}
           >
             <thead>
-              <tr style={{ backgroundColor: '#F4F1EA', borderBottom: '2px solid #1A1917' }}>
+              <tr style={{ backgroundColor: '#F8F9FA', borderBottom: '1px solid #DADCE0' }}>
                 <th style={thStyle}>{t('colFlock')}</th>
                 <th style={thStyle}>{t('colStatus')}</th>
                 <th style={{ ...thStyle, textAlign: 'end' }}>{t('colBirdsPlaced')}</th>
@@ -457,26 +464,27 @@ export const CompareView: React.FC = () => {
                   <tr
                     key={s.flock.id}
                     style={{
-                      borderBottom: '1px solid #D6D1C4',
+                      borderBottom: '1px solid #E8EAED',
                       backgroundColor: '#FFFFFF',
                     }}
                   >
                     <td style={tdStyle}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                         <span
                           style={{
                             width: 10,
                             height: 10,
+                            borderRadius: 9999,
                             backgroundColor: swatch,
                             display: 'inline-block',
                             flexShrink: 0,
                           }}
                         />
                         <div>
-                          <div style={{ ...monoStyle, fontWeight: 700 }}>
+                          <div style={{ ...monoStyle, fontWeight: 600, color: '#202124' }}>
                             {s.flock.flockNumber}
                           </div>
-                          <div style={{ fontSize: 11, color: '#57534E' }}>
+                          <div style={{ fontSize: 11.5, color: '#5F6368' }}>
                             {s.flock.shedName} · {s.flock.breed}
                           </div>
                         </div>
@@ -486,58 +494,54 @@ export const CompareView: React.FC = () => {
                     <td style={tdStyle}>
                       <span
                         style={{
-                          padding: '2px 6px',
-                          fontSize: 11,
-                          fontWeight: 700,
-                          textTransform: 'uppercase',
-                          border:
-                            s.flock.status === 'active'
-                              ? '1px solid #166534'
-                              : '1px solid #1A1917',
+                          padding: '3px 10px',
+                          fontSize: 11.5,
+                          fontWeight: 600,
+                          borderRadius: 9999,
                           backgroundColor:
-                            s.flock.status === 'active' ? '#ECFDF3' : '#F4F1EA',
-                          color: s.flock.status === 'active' ? '#166534' : '#1A1917',
+                            s.flock.status === 'active' ? '#E6F4EA' : '#F1F3F4',
+                          color: s.flock.status === 'active' ? '#137333' : '#5F6368',
                         }}
                       >
                         {s.flock.status === 'active' ? t('statusActive') : t('statusClosed')}
                       </span>
                     </td>
 
-                    <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end' }}>
+                    <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end', color: '#202124' }}>
                       {s.flock.initialBirdCount.toLocaleString()}
                     </td>
 
-                    <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end' }}>
+                    <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end', color: '#202124' }}>
                       <div>
                         {s.loggedDays} / {s.expectedDays}
                       </div>
-                      <div style={{ fontSize: 10, color: '#57534E' }}>
+                      <div style={{ fontSize: 11, color: '#5F6368' }}>
                         {s.dataCompletenessPct}% {t('completeness')}
                       </div>
                     </td>
 
-                    <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end', color: '#14532D', fontWeight: 700 }}>
+                    <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end', color: '#137333', fontWeight: 600 }}>
                       <div>
                         {s.cumulativeFeedBags} {t('bagsShort')}
                       </div>
-                      <div style={{ fontSize: 11, fontWeight: 500, color: '#166534' }}>
+                      <div style={{ fontSize: 11, fontWeight: 500, color: '#5F6368' }}>
                         {s.cumulativeFeedKg.toLocaleString()} {t('kgShort')}
                       </div>
                     </td>
 
-                    <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end', fontWeight: 700 }}>
+                    <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end', fontWeight: 600, color: '#202124' }}>
                       {s.feedPerBirdKg.toFixed(3)} {t('kgShort')}
                     </td>
 
-                    <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end', color: '#991B1B', fontWeight: 700 }}>
+                    <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end', color: '#C5221F', fontWeight: 600 }}>
                       {s.cumulativeMortality.toLocaleString()}
                     </td>
 
-                    <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end', color: '#991B1B', fontWeight: 700 }}>
+                    <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end', color: '#C5221F', fontWeight: 600 }}>
                       {s.cumulativeMortalityPct}%
                     </td>
 
-                    <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end', fontWeight: 700 }}>
+                    <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end', fontWeight: 600, color: '#202124' }}>
                       {s.remainingBirds.toLocaleString()}
                     </td>
                   </tr>
@@ -552,19 +556,16 @@ export const CompareView: React.FC = () => {
 };
 
 const thStyle: React.CSSProperties = {
-  padding: '8px 10px',
+  padding: '11px 14px',
   textAlign: 'start',
-  fontSize: 11,
-  fontWeight: 700,
-  textTransform: 'uppercase',
-  color: '#1A1917',
-  borderInlineEnd: '1px solid #D6D1C4',
+  fontSize: 12,
+  fontWeight: 600,
+  color: '#5F6368',
   whiteSpace: 'nowrap',
 };
 
 const tdStyle: React.CSSProperties = {
-  padding: '9px 10px',
-  borderInlineEnd: '1px solid #D6D1C4',
+  padding: '12px 14px',
   verticalAlign: 'middle',
 };
 

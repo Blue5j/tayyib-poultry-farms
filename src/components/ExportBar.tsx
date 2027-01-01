@@ -29,23 +29,24 @@ export interface ExportBarProps {
   selectedFlockIds?: string[];
 }
 
-const FONT_MONO = "'IBM Plex Mono', monospace";
+const FONT_MONO = "'Roboto Mono', monospace";
 
-const buttonStyle: React.CSSProperties = {
+const baseButtonStyle: React.CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
   gap: 6,
-  padding: '7px 11px',
-  minHeight: 36,
+  padding: '0 12px',
+  height: 36,
   backgroundColor: '#FFFFFF',
-  color: '#1A1917',
-  border: '1px solid #1A1917',
-  borderRadius: 0,
-  fontSize: 12,
-  fontWeight: 600,
+  color: '#202124',
+  border: '1px solid #DADCE0',
+  borderRadius: 8,
+  fontSize: 13,
+  fontWeight: 500,
   cursor: 'pointer',
   whiteSpace: 'nowrap',
-  lineHeight: 1.2,
+  lineHeight: 1,
+  transition: 'background-color 150ms ease, border-color 150ms ease',
 };
 
 export const ExportBar: React.FC<ExportBarProps> = ({
@@ -70,6 +71,7 @@ export const ExportBar: React.FC<ExportBarProps> = ({
   const [sheetUrl, setSheetUrl] = useState<string | null>(null);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [hoveredBtn, setHoveredBtn] = useState<string | null>(null);
 
   const targetFlockId = flockId ?? selectedFlockId;
   const targetFlock = flocks.find((f) => f.id === targetFlockId) ?? flocks[0];
@@ -181,8 +183,28 @@ export const ExportBar: React.FC<ExportBarProps> = ({
       ? getComparisonSummaries().length === 0
       : !targetFlock;
 
+  const getBtnStyle = (id: string, tonal = false): React.CSSProperties => {
+    const hovered = hoveredBtn === id && !isDisabled;
+    if (tonal) {
+      return {
+        ...baseButtonStyle,
+        backgroundColor: sheetsLoading ? '#F1F3F4' : hovered ? '#D2EBE2' : '#E6F4EF',
+        borderColor: hovered ? '#0D6E52' : '#B7DFD1',
+        color: '#084C38',
+        fontWeight: 600,
+        opacity: isDisabled ? 0.5 : 1,
+      };
+    }
+    return {
+      ...baseButtonStyle,
+      backgroundColor: hovered ? '#F8F9FA' : '#FFFFFF',
+      borderColor: hovered ? '#BDC1C6' : '#DADCE0',
+      opacity: isDisabled ? 0.5 : 1,
+    };
+  };
+
   return (
-    <div className="no-print" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+    <div className="no-print" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div
         role="toolbar"
         aria-label="Export actions"
@@ -190,22 +212,18 @@ export const ExportBar: React.FC<ExportBarProps> = ({
           display: 'flex',
           flexWrap: 'wrap',
           alignItems: 'center',
-          gap: 6,
+          gap: 8,
         }}
       >
         <button
           type="button"
           onClick={handleGoogleSheets}
           disabled={isDisabled || sheetsLoading}
-          style={{
-            ...buttonStyle,
-            backgroundColor: sheetsLoading ? '#F4F1EA' : '#ECFDF3',
-            borderColor: '#166534',
-            color: '#166534',
-            opacity: isDisabled ? 0.5 : 1,
-          }}
+          onMouseEnter={() => setHoveredBtn('sheets')}
+          onMouseLeave={() => setHoveredBtn(null)}
+          style={getBtnStyle('sheets', true)}
         >
-          <FileSpreadsheet size={14} strokeWidth={2} />
+          <FileSpreadsheet size={15} strokeWidth={1.9} />
           <span>{sheetsLoading ? t('exporting') : t('exportGoogleSheets')}</span>
         </button>
 
@@ -213,12 +231,11 @@ export const ExportBar: React.FC<ExportBarProps> = ({
           type="button"
           onClick={handleWhatsApp}
           disabled={isDisabled}
-          style={{
-            ...buttonStyle,
-            opacity: isDisabled ? 0.5 : 1,
-          }}
+          onMouseEnter={() => setHoveredBtn('wa')}
+          onMouseLeave={() => setHoveredBtn(null)}
+          style={getBtnStyle('wa')}
         >
-          <MessageSquare size={14} strokeWidth={2} />
+          <MessageSquare size={15} strokeWidth={1.9} style={{ color: '#0D6E52' }} />
           <span>{t('exportWhatsApp')}</span>
         </button>
 
@@ -226,12 +243,11 @@ export const ExportBar: React.FC<ExportBarProps> = ({
           type="button"
           onClick={handleExcel}
           disabled={isDisabled}
-          style={{
-            ...buttonStyle,
-            opacity: isDisabled ? 0.5 : 1,
-          }}
+          onMouseEnter={() => setHoveredBtn('xlsx')}
+          onMouseLeave={() => setHoveredBtn(null)}
+          style={getBtnStyle('xlsx')}
         >
-          <Table size={14} strokeWidth={2} />
+          <Table size={15} strokeWidth={1.9} style={{ color: '#5F6368' }} />
           <span>{t('exportExcel')}</span>
         </button>
 
@@ -239,21 +255,26 @@ export const ExportBar: React.FC<ExportBarProps> = ({
           type="button"
           onClick={handleCsv}
           disabled={isDisabled}
-          style={{
-            ...buttonStyle,
-            opacity: isDisabled ? 0.5 : 1,
-          }}
+          onMouseEnter={() => setHoveredBtn('csv')}
+          onMouseLeave={() => setHoveredBtn(null)}
+          style={getBtnStyle('csv')}
         >
-          <FileDown size={14} strokeWidth={2} />
+          <FileDown size={15} strokeWidth={1.9} style={{ color: '#5F6368' }} />
           <span>{t('exportCsv')}</span>
         </button>
 
         <button
           type="button"
           onClick={handlePrint}
-          style={buttonStyle}
+          onMouseEnter={() => setHoveredBtn('print')}
+          onMouseLeave={() => setHoveredBtn(null)}
+          style={{
+            ...baseButtonStyle,
+            backgroundColor: hoveredBtn === 'print' ? '#F8F9FA' : '#FFFFFF',
+            borderColor: hoveredBtn === 'print' ? '#BDC1C6' : '#DADCE0',
+          }}
         >
-          <Printer size={14} strokeWidth={2} />
+          <Printer size={15} strokeWidth={1.9} style={{ color: '#5F6368' }} />
           <span>{t('exportPrint')}</span>
         </button>
       </div>
@@ -264,16 +285,17 @@ export const ExportBar: React.FC<ExportBarProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: 8,
-            padding: '6px 10px',
-            backgroundColor: '#ECFDF3',
-            border: '1px solid #166534',
-            color: '#166534',
-            fontSize: 12,
+            gap: 10,
+            padding: '8px 12px',
+            backgroundColor: '#E6F4EA',
+            border: '1px solid #CEEAD6',
+            borderRadius: 8,
+            color: '#137333',
+            fontSize: 13,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <strong>{t('sheetCreated')}:</strong>
+            <strong style={{ fontWeight: 600 }}>{t('sheetCreated')}:</strong>
             <a
               href={sheetUrl}
               target="_blank"
@@ -282,14 +304,14 @@ export const ExportBar: React.FC<ExportBarProps> = ({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 4,
-                color: '#14532D',
-                fontWeight: 700,
+                color: '#0D6E52',
+                fontWeight: 600,
                 textDecoration: 'underline',
                 fontFamily: FONT_MONO,
               }}
             >
               <span>{t('openSheet')}</span>
-              <ExternalLink size={12} strokeWidth={2} />
+              <ExternalLink size={13} strokeWidth={2} />
             </a>
           </div>
           <button
@@ -299,13 +321,14 @@ export const ExportBar: React.FC<ExportBarProps> = ({
             style={{
               background: 'transparent',
               border: 'none',
-              color: '#166534',
+              color: '#137333',
               cursor: 'pointer',
-              padding: 2,
+              padding: 4,
+              borderRadius: 9999,
               display: 'inline-flex',
             }}
           >
-            <X size={14} />
+            <X size={15} />
           </button>
         </div>
       )}
@@ -316,12 +339,13 @@ export const ExportBar: React.FC<ExportBarProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: 8,
-            padding: '6px 10px',
-            backgroundColor: '#F4F1EA',
-            border: '1px solid #1A1917',
-            color: '#1A1917',
-            fontSize: 12,
+            gap: 10,
+            padding: '8px 12px',
+            backgroundColor: '#E6F4EF',
+            border: '1px solid #B7DFD1',
+            borderRadius: 8,
+            color: '#084C38',
+            fontSize: 13,
           }}
         >
           <span>{feedbackMsg}</span>
@@ -332,13 +356,14 @@ export const ExportBar: React.FC<ExportBarProps> = ({
             style={{
               background: 'transparent',
               border: 'none',
-              color: '#1A1917',
+              color: '#084C38',
               cursor: 'pointer',
-              padding: 2,
+              padding: 4,
+              borderRadius: 9999,
               display: 'inline-flex',
             }}
           >
-            <X size={14} />
+            <X size={15} />
           </button>
         </div>
       )}
@@ -350,12 +375,13 @@ export const ExportBar: React.FC<ExportBarProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: 8,
-            padding: '6px 10px',
-            backgroundColor: '#FEF2F2',
-            border: '1px solid #991B1B',
-            color: '#991B1B',
-            fontSize: 12,
+            gap: 10,
+            padding: '8px 12px',
+            backgroundColor: '#FCE8E6',
+            border: '1px solid #F6AEA9',
+            borderRadius: 8,
+            color: '#C5221F',
+            fontSize: 13,
           }}
         >
           <span>{errorMsg}</span>
@@ -366,13 +392,14 @@ export const ExportBar: React.FC<ExportBarProps> = ({
             style={{
               background: 'transparent',
               border: 'none',
-              color: '#991B1B',
+              color: '#C5221F',
               cursor: 'pointer',
-              padding: 2,
+              padding: 4,
+              borderRadius: 9999,
               display: 'inline-flex',
             }}
           >
-            <X size={14} />
+            <X size={15} />
           </button>
         </div>
       )}

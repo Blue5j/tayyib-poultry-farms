@@ -88,16 +88,29 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
 
   if (!isAdminMode) {
     return (
-      <div className="ledger-panel" style={{ maxWidth: 520, margin: '24px auto' }}>
+      <div className="ledger-panel" style={{ maxWidth: 480, margin: '32px auto' }}>
         <div className="ledger-panel-header">
           <h2 className="ledger-panel-title">
-            <Lock size={16} />
+            <span
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: '50%',
+                backgroundColor: 'var(--brand-tonal)',
+                color: 'var(--brand)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Lock size={15} />
+            </span>
             <span>{t('adminLockedTitle')}</span>
           </h2>
         </div>
-        <div className="ledger-panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="ledger-panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <p style={{ margin: 0, color: 'var(--ink-secondary)' }}>{t('adminLockedDesc')}</p>
-          <button type="button" className="btn btn-primary" onClick={onRequestAdminUnlock}>
+          <button type="button" className="btn btn-primary btn-pill" onClick={onRequestAdminUnlock}>
             <Lock size={16} />
             <span>{t('enterAdminPassword')}</span>
           </button>
@@ -190,7 +203,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
         <div
           className="ledger-panel-header"
           style={{
-            backgroundColor: queuedLogs.length > 0 ? 'var(--warn-bg)' : 'var(--bg-subtle)',
+            backgroundColor: queuedLogs.length > 0 ? 'var(--warn-bg)' : 'var(--bg-surface)',
           }}
         >
           <h2 className="ledger-panel-title">
@@ -211,9 +224,10 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
                   <div
                     key={q.id}
                     style={{
-                      border: '2px solid var(--warn-border)',
+                      border: '1px solid var(--warn-border)',
+                      borderRadius: 'var(--radius-card)',
                       backgroundColor: 'var(--warn-bg)',
-                      padding: 12,
+                      padding: 16,
                       display: 'flex',
                       flexWrap: 'wrap',
                       alignItems: 'center',
@@ -222,13 +236,13 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
                     }}
                   >
                     <div style={{ minWidth: 240, flex: '1 1 300px' }}>
-                      <div style={{ fontWeight: 700, fontSize: 15 }}>
+                      <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--ink)' }}>
                         {q.submittedByName}{' '}
-                        <span className="mono" style={{ fontSize: 12, fontWeight: 400 }}>
+                        <span className="mono" style={{ fontSize: 12, fontWeight: 400, color: 'var(--ink-secondary)' }}>
                           ({q.submittedByEmail})
                         </span>
                       </div>
-                      <div className="mono" style={{ fontSize: 13, marginTop: 4 }}>
+                      <div className="mono" style={{ fontSize: 13, marginTop: 4, color: 'var(--ink)' }}>
                         {flock?.flockNumber ?? q.flockId} · {q.date} · Feed:{' '}
                         <strong>
                           {q.dayFeedBags}+{q.nightFeedBags} bags
@@ -248,7 +262,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                       <button
                         type="button"
-                        className="btn btn-sm btn-feed"
+                        className="btn btn-sm btn-primary btn-pill"
                         onClick={() => void permitUser(q.submittedByUid)}
                       >
                         <CheckCircle2 size={15} />
@@ -256,7 +270,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
                       </button>
                       <button
                         type="button"
-                        className="btn btn-sm btn-danger"
+                        className="btn btn-sm btn-danger btn-pill"
                         onClick={() => void rejectQueuedLog(q.id)}
                       >
                         <span>{t('rejectEntry')}</span>
@@ -318,7 +332,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
           </h2>
           <button
             type="button"
-            className="btn btn-sm btn-primary"
+            className="btn btn-sm btn-primary btn-pill"
             onClick={() => {
               setNfError('');
               setOverlapFlock(null);
@@ -519,7 +533,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <button type="submit" className="btn btn-primary btn-sm">
+            <button type="submit" className="btn btn-primary btn-sm btn-pill">
               <Save size={15} />
               <span>{t('saveSettings')}</span>
             </button>
@@ -597,13 +611,13 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
           </div>
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <button type="submit" className="btn btn-sm btn-primary">
+            <button type="submit" className="btn btn-sm btn-primary btn-pill">
               {t('saveFirebaseConfig')}
             </button>
             {isFirebaseLive && (
               <button
                 type="button"
-                className="btn btn-sm"
+                className="btn btn-sm btn-pill"
                 onClick={() => {
                   updateFirebaseConfig(null);
                   setFbMsg('Cleared Firebase config. Running in local demo mode.');
@@ -661,14 +675,14 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
         <div className="modal-backdrop no-print" role="dialog" aria-modal="true">
           <div className="modal-box">
             <div className="modal-head">
-              <span style={{ fontWeight: 700 }}>{t('newFlockBtn')}</span>
+              <span style={{ fontWeight: 600, fontSize: 16 }}>{t('newFlockBtn')}</span>
               <button
                 type="button"
-                className="hdr-btn"
+                className="modal-close-btn"
                 onClick={() => setShowNewFlockModal(false)}
-                style={{ minHeight: 30, padding: '4px 6px' }}
+                aria-label={t('cancel')}
               >
-                <X size={16} />
+                <X size={18} />
               </button>
             </div>
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -757,7 +771,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
               <div className="modal-actions">
                 <button
                   type="button"
-                  className="btn btn-sm"
+                  className="btn btn-sm btn-pill"
                   onClick={() => setShowNewFlockModal(false)}
                 >
                   {t('cancel')}
@@ -765,7 +779,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
                 {overlapFlock ? (
                   <button
                     type="button"
-                    className="btn btn-sm btn-danger"
+                    className="btn btn-sm btn-danger btn-pill"
                     onClick={() => void handleCreateFlock(true)}
                   >
                     Confirm Overlap &amp; Create
@@ -773,7 +787,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
                 ) : (
                   <button
                     type="button"
-                    className="btn btn-sm btn-primary"
+                    className="btn btn-sm btn-primary btn-pill"
                     onClick={() => void handleCreateFlock(false)}
                   >
                     Create Flock
@@ -790,17 +804,17 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
         <div className="modal-backdrop no-print" role="dialog" aria-modal="true">
           <div className="modal-box">
             <div className="modal-head">
-              <span style={{ fontWeight: 700 }}>
+              <span style={{ fontWeight: 600, fontSize: 16 }}>
                 {lifecycleTarget.mode === 'close' ? t('closeFlockBtn') : t('reopenFlockBtn')} —{' '}
                 {lifecycleTarget.flock.flockNumber}
               </span>
               <button
                 type="button"
-                className="hdr-btn"
+                className="modal-close-btn"
                 onClick={() => setLifecycleTarget(null)}
-                style={{ minHeight: 30, padding: '4px 6px' }}
+                aria-label={t('cancel')}
               >
-                <X size={16} />
+                <X size={18} />
               </button>
             </div>
             <form className="modal-body" onSubmit={handleConfirmLifecycle}>
@@ -835,12 +849,12 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
               <div className="modal-actions">
                 <button
                   type="button"
-                  className="btn btn-sm"
+                  className="btn btn-sm btn-pill"
                   onClick={() => setLifecycleTarget(null)}
                 >
                   {t('cancel')}
                 </button>
-                <button type="submit" className="btn btn-sm btn-primary">
+                <button type="submit" className="btn btn-sm btn-primary btn-pill">
                   Confirm
                 </button>
               </div>

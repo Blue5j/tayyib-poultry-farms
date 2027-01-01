@@ -45,23 +45,35 @@ export const AdminPasswordModal: React.FC<AdminPasswordModalProps> = ({
     <div className="modal-backdrop no-print" role="dialog" aria-modal="true" aria-labelledby="admin-pw-title">
       <div className="modal-box">
         <div className="modal-head">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }} id="admin-pw-title">
-            <Lock size={16} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 600, fontSize: 16 }} id="admin-pw-title">
+            <span
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: '50%',
+                backgroundColor: 'var(--brand-tonal)',
+                color: 'var(--brand)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Lock size={15} />
+            </span>
             <span>{t('enterAdminPassword')}</span>
           </div>
           <button
             type="button"
-            className="hdr-btn"
+            className="modal-close-btn"
             onClick={onClose}
             aria-label={t('cancel')}
-            style={{ minHeight: 30, padding: '4px 6px' }}
           >
-            <X size={16} />
+            <X size={18} />
           </button>
         </div>
 
         <form className="modal-body" onSubmit={handleSubmit}>
-          <p style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--ink-secondary)' }}>
+          <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--ink-secondary)' }}>
             {t('adminPasswordHint')}
           </p>
 
@@ -86,16 +98,16 @@ export const AdminPasswordModal: React.FC<AdminPasswordModalProps> = ({
           </div>
 
           {error && (
-            <div className="notice-box notice-mort" style={{ marginTop: 12, marginBottom: 0 }}>
+            <div className="notice-box notice-mort" style={{ marginTop: 14, marginBottom: 0 }}>
               <span>{error}</span>
             </div>
           )}
 
           <div className="modal-actions">
-            <button type="button" className="btn btn-sm" onClick={onClose}>
+            <button type="button" className="btn btn-sm btn-pill" onClick={onClose}>
               {t('cancel')}
             </button>
-            <button type="submit" className="btn btn-sm btn-primary">
+            <button type="submit" className="btn btn-sm btn-primary btn-pill">
               {t('unlockAdmin')}
             </button>
           </div>
