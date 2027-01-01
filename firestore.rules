@@ -1,0 +1,662 @@
+rules_version = '2';
+
+// ===============================================================
+// Tayyib Poultry Farms — Cloud Firestore Security Rules
+// ===============================================================
+//
+// BOOTSTRAPPING THE FIRST ADMIN:
+//   To prevent privilege escalation, clients can NEVER grant themselves
+//   `isAdmin: true` or `permitted: true`. Bootstrap your first farm owner/admin
+//   out-of-band using one of these trusted methods:
+//     1. Firebase Console -> Firestore Database -> `users/{ownerUid}`:
+//        Set `isAdmin: true` and `permitted: true` directly in the console.
+//     2. Firebase Admin SDK (server-side script / Cloud Function):
+//        `admin.auth().setCustomUserClaims(ownerUid, { isAdmin: true })`
+//        (and optionally set `permitted: true, isAdmin: true` on `users/{ownerUid}`).
+//   Once bootstrapped, that admin can permit employees and promote other admins
+//   from within the application.
+//
+// NOTE ON INTERNAL EMPLOYEE PII:
+//   This app is an internal farm operations ledger where authenticated employees
+//   read `users/{uid}` to display supervisor/staff names and approval status.
+//   If the app is ever opened beyond trusted internal staff, move `email` into
+//   an owner-only subcollection (e.g., `users/{uid}/private/contact`) to avoid
+//   exposing email addresses across accounts.
+//
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: users
+// Document ID: {uid} (Firebase Auth UID)
+// Fields:
+//   - uid: string (required, immutable, == doc ID, 1..128 chars)
+//   - displayName: string (required, 1..120 chars)
+//   - email: string (required, valid email or empty string, <= 254 chars)
+//   - photoURL: string | null (optional, valid http/https URL, <= 2048 chars)
+//   - permitted: bool (required; must be false on self-create; admin-only update)
+//   - permittedAt: string (optional, ISO 8601 timestamp string, <= 64 chars; admin-only)
+//   - permittedBy: string (optional, 1..120 chars; admin-only)
+//   - isAdmin: bool (optional; must be false/absent on self-create; admin-only update)
+//   - createdAt: string (required, immutable, ISO 8601 timestamp string, <= 64 chars)
+//   - lastSeenAt: string (required, ISO 8601 timestamp string, <= 64 chars)
+//
+// Collection: farms
+// Document ID: {farmId}
+// Fields:
+//   - id: string (required, immutable, == doc ID, 1..60 chars)
+//   - name: string (required, 1..120 chars)
+//   - nameUr: string (required, 0..120 chars)
+//   - location: string (required, 0..200 chars)
+//   - locationUr: string (required, 0..200 chars)
+//
+// Collection: sheds
+// Document ID: {shedId}
+// Fields:
+//   - id: string (required, immutable, == doc ID, 1..60 chars)
+//   - farmId: string (required, 1..60 chars)
+//   - name: string (required, 1..100 chars)
+//   - nameUr: string (required, 0..100 chars)
+//   - capacity: number (required, 0..10000000)
+//   - active: bool (required)
+//
+// Collection: flocks
+// Document ID: {flockId}
+// Fields:
+//   - id: string (required, immutable, == doc ID, 1..100 chars)
+//   - flockNumber: string (required, 1..60 chars)
+//   - shedId: string (required, 1..60 chars)
+//   - shedName: string (required, 1..100 chars)
+//   - placementDate: string (required, YYYY-MM-DD)
+//   - closureDate: string | null (optional, YYYY-MM-DD)
+//   - initialBirdCount: number (required, 0..10000000)
+//   - breed: string (required, 1..100 chars)
+//   - docSupplier: string (required, 1..120 chars)
+//   - supervisorName: string (required, 1..120 chars)
+//   - status: string (required, in ['planned', 'active', 'closed', 'completed'])
+//   - bagWeightKg: number (required, > 0 and <= 500)
+//   - notes: string (optional, 0..2000 chars)
+//   - createdAt: string (required, immutable, ISO 8601 timestamp string, <= 64 chars)
+//   - updatedAt: string (required, ISO 8601 timestamp string, <= 64 chars)
+//
+// Collection: dailyLogs
+// Document ID: {logId} (typically `${flockId}_${date}`)
+// Fields:
+//   - id: string (required, immutable, == doc ID, 1..120 chars)
+//   - flockId: string (required, immutable, 1..100 chars)
+//   - shedId: string (required, 1..60 chars)
+//   - date: string (required, immutable, YYYY-MM-DD)
+//   - dayFeedBags: number (required, 0..100000)
+//   - nightFeedBags: number (required, 0..100000)
+//   - dayMortality: number | null (required key; null = blank, or 0..1000000)
+//   - nightMortality: number | null (required key; null = blank, or 0..1000000)
+//   - remarks: string (required, 0..2000 chars)
+//   - healthTags: list<string> (required, 1..10 items, values in ['normal', 'illness', 'medicine', 'vaccine', 'weather'])
+//   - entryStatus: string (required, in ['approved', 'queued', 'rejected'])
+//   - isBackdated: bool (required)
+//   - isEdited: bool (required)
+//   - submittedByUid: string (required, immutable, == auth.uid on create, 1..128 chars)
+//   - submittedByName: string (required, immutable, 1..120 chars)
+//   - submittedByEmail: string (required, immutable, 0..254 chars)
+//   - createdAt: string (required, immutable, ISO 8601 timestamp string, <= 64 chars)
+//   - updatedAt: string (required, ISO 8601 timestamp string, <= 64 chars)
+//   - approvedByUid: string | null (optional, <= 128 chars)
+//   - approvedAt: string | null (optional, ISO 8601 timestamp string, <= 64 chars)
+//   - updatedByUid: string | null (optional, <= 128 chars)
+//
+// Collection: settings
+// Document ID: {docId} (e.g. 'farm')
+// Fields:
+//   - farmName: string (required, 1..120 chars)
+//   - farmNameUr: string (required, 0..120 chars)
+//   - location: string (required, 0..200 chars)
+//   - locationUr: string (required, 0..200 chars)
+//   - feedBagWeightKg: number (required, > 0 and <= 500)
+//   - supervisorEditWindowHours: number (required, 0..720)
+//   - allowPartialBags: bool (required)
+//   - placementIsDayOne: bool (required)
+//   - mortalityLabels: map (required, exact keys col1En..col4Ur, each string 0..80 chars)
+//
+// Collection: auditLogs
+// Document ID: {auditId}
+// Fields:
+//   - id: string (required, == doc ID, 1..120 chars)
+//   - action: string (required, enum of AuditAction)
+//   - entityType: string (required, in ['dailyLog', 'user', 'flock', 'settings'])
+//   - entityId: string (required, 1..120 chars)
+//   - actorUid: string (required, == auth.uid on create, 1..128 chars)
+//   - actorName: string (required, 1..120 chars)
+//   - timestamp: string (required, ISO 8601 timestamp string, <= 64 chars)
+//   - summary: string (required, 1..1000 chars)
+//   - previousValue: map | null (optional, <= 50 keys)
+//   - newValue: map | null (optional, <= 50 keys)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function userDocPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function userDocExists() {
+      return isAuthenticated() && exists(userDocPath());
+    }
+
+    // Trusted admin check: Firebase Auth custom claim OR Firestore user profile `isAdmin == true`.
+    // Neither can be self-assigned by a non-admin client.
+    function isAdmin() {
+      return isAuthenticated() && (
+        request.auth.token.get('isAdmin', false) == true ||
+        request.auth.token.get('admin', false) == true ||
+        (userDocExists() && get(userDocPath()).data.get('isAdmin', false) == true)
+      );
+    }
+
+    // Permitted employee check (admins are implicitly permitted).
+    function isPermitted() {
+      return isAdmin() ||
+        (userDocExists() && get(userDocPath()).data.get('permitted', false) == true);
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+        data[field] == null ||
+        isValidString(data[field], minLen, maxLen);
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+        url.size() <= 2048 &&
+        (url.matches('^https://.*') || url.matches('^http://.*'));
+    }
+
+    function isValidEmailOrEmpty(email) {
+      return email is string &&
+        email.size() <= 254 &&
+        (email == '' || email.matches('^[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}$'));
+    }
+
+    // ISO 8601 timestamp string format check (e.g., 2026-03-14T10:20:30.000Z)
+    function isValidIsoTimestamp(val) {
+      return val is string &&
+        val.size() >= 19 &&
+        val.size() <= 64 &&
+        val.matches('^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$');
+    }
+
+    // ISO calendar date string format check (YYYY-MM-DD)
+    function isValidIsoDate(val) {
+      return val is string &&
+        val.size() == 10 &&
+        val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isNonNegativeNumber(val, maxVal) {
+      return val is number && val >= 0 && val <= maxVal;
+    }
+
+    function isPositiveNumber(val, maxVal) {
+      return val is number && val > 0 && val <= maxVal;
+    }
+
+    function isNullableMortality(val) {
+      return val == null || isNonNegativeNumber(val, 1000000);
+    }
+
+    // ===============================================================
+    // Domain Validators (Called in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidUser(data, uid) {
+      return hasRequiredFields(['uid', 'displayName', 'email', 'permitted', 'createdAt', 'lastSeenAt']) &&
+        hasOnlyAllowedFields([
+          'uid',
+          'displayName',
+          'email',
+          'photoURL',
+          'permitted',
+          'permittedAt',
+          'permittedBy',
+          'isAdmin',
+          'createdAt',
+          'lastSeenAt'
+        ]) &&
+        data.uid == uid &&
+        isValidString(data.uid, 1, 128) &&
+        isValidString(data.displayName, 1, 120) &&
+        isValidEmailOrEmpty(data.email) &&
+        (!('photoURL' in data) || data.photoURL == null || isValidUrl(data.photoURL)) &&
+        data.permitted is bool &&
+        (!('permittedAt' in data) || data.permittedAt == null || isValidIsoTimestamp(data.permittedAt)) &&
+        isValidOptionalString(data, 'permittedBy', 1, 120) &&
+        (!('isAdmin' in data) || data.isAdmin is bool) &&
+        isValidIsoTimestamp(data.createdAt) &&
+        isValidIsoTimestamp(data.lastSeenAt);
+    }
+
+    function isValidFarm(data, farmId) {
+      return hasRequiredFields(['id', 'name', 'nameUr', 'location', 'locationUr']) &&
+        hasOnlyAllowedFields(['id', 'name', 'nameUr', 'location', 'locationUr']) &&
+        data.id == farmId &&
+        isValidString(data.id, 1, 60) &&
+        isValidString(data.name, 1, 120) &&
+        isValidString(data.nameUr, 0, 120) &&
+        isValidString(data.location, 0, 200) &&
+        isValidString(data.locationUr, 0, 200);
+    }
+
+    function isValidShed(data, shedId) {
+      return hasRequiredFields(['id', 'farmId', 'name', 'nameUr', 'capacity', 'active']) &&
+        hasOnlyAllowedFields(['id', 'farmId', 'name', 'nameUr', 'capacity', 'active']) &&
+        data.id == shedId &&
+        isValidString(data.id, 1, 60) &&
+        isValidString(data.farmId, 1, 60) &&
+        isValidString(data.name, 1, 100) &&
+        isValidString(data.nameUr, 0, 100) &&
+        isNonNegativeNumber(data.capacity, 10000000) &&
+        data.active is bool;
+    }
+
+    function isValidFlock(data, flockId) {
+      return hasRequiredFields([
+          'id',
+          'flockNumber',
+          'shedId',
+          'shedName',
+          'placementDate',
+          'initialBirdCount',
+          'breed',
+          'docSupplier',
+          'supervisorName',
+          'status',
+          'bagWeightKg',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        hasOnlyAllowedFields([
+          'id',
+          'flockNumber',
+          'shedId',
+          'shedName',
+          'placementDate',
+          'closureDate',
+          'initialBirdCount',
+          'breed',
+          'docSupplier',
+          'supervisorName',
+          'status',
+          'bagWeightKg',
+          'notes',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.id == flockId &&
+        isValidString(data.id, 1, 100) &&
+        isValidString(data.flockNumber, 1, 60) &&
+        isValidString(data.shedId, 1, 60) &&
+        isValidString(data.shedName, 1, 100) &&
+        isValidIsoDate(data.placementDate) &&
+        (!('closureDate' in data) || data.closureDate == null || isValidIsoDate(data.closureDate)) &&
+        isNonNegativeNumber(data.initialBirdCount, 10000000) &&
+        isValidString(data.breed, 1, 100) &&
+        isValidString(data.docSupplier, 1, 120) &&
+        isValidString(data.supervisorName, 1, 120) &&
+        data.status in ['planned', 'active', 'closed', 'completed'] &&
+        isPositiveNumber(data.bagWeightKg, 500) &&
+        isValidOptionalString(data, 'notes', 0, 2000) &&
+        isValidIsoTimestamp(data.createdAt) &&
+        isValidIsoTimestamp(data.updatedAt);
+    }
+
+    function isValidDailyLog(data, logId) {
+      return hasRequiredFields([
+          'id',
+          'flockId',
+          'shedId',
+          'date',
+          'dayFeedBags',
+          'nightFeedBags',
+          'dayMortality',
+          'nightMortality',
+          'remarks',
+          'healthTags',
+          'entryStatus',
+          'isBackdated',
+          'isEdited',
+          'submittedByUid',
+          'submittedByName',
+          'submittedByEmail',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        hasOnlyAllowedFields([
+          'id',
+          'flockId',
+          'shedId',
+          'date',
+          'dayFeedBags',
+          'nightFeedBags',
+          'dayMortality',
+          'nightMortality',
+          'remarks',
+          'healthTags',
+          'entryStatus',
+          'isBackdated',
+          'isEdited',
+          'submittedByUid',
+          'submittedByName',
+          'submittedByEmail',
+          'createdAt',
+          'updatedAt',
+          'approvedByUid',
+          'approvedAt',
+          'updatedByUid'
+        ]) &&
+        data.id == logId &&
+        isValidString(data.id, 1, 120) &&
+        isValidString(data.flockId, 1, 100) &&
+        isValidString(data.shedId, 1, 60) &&
+        isValidIsoDate(data.date) &&
+        isNonNegativeNumber(data.dayFeedBags, 100000) &&
+        isNonNegativeNumber(data.nightFeedBags, 100000) &&
+        isNullableMortality(data.dayMortality) &&
+        isNullableMortality(data.nightMortality) &&
+        isValidString(data.remarks, 0, 2000) &&
+        data.healthTags is list &&
+        data.healthTags.size() >= 1 &&
+        data.healthTags.size() <= 10 &&
+        data.healthTags.hasOnly(['normal', 'illness', 'medicine', 'vaccine', 'weather']) &&
+        data.entryStatus in ['approved', 'queued', 'rejected'] &&
+        data.isBackdated is bool &&
+        data.isEdited is bool &&
+        isValidString(data.submittedByUid, 1, 128) &&
+        isValidString(data.submittedByName, 1, 120) &&
+        isValidEmailOrEmpty(data.submittedByEmail) &&
+        isValidIsoTimestamp(data.createdAt) &&
+        isValidIsoTimestamp(data.updatedAt) &&
+        isValidOptionalString(data, 'approvedByUid', 1, 128) &&
+        (!('approvedAt' in data) || data.approvedAt == null || isValidIsoTimestamp(data.approvedAt)) &&
+        isValidOptionalString(data, 'updatedByUid', 1, 128);
+    }
+
+    function isValidMortalityLabels(labels) {
+      return labels is map &&
+        labels.keys().hasAll([
+          'col1En', 'col1Ur',
+          'col2En', 'col2Ur',
+          'col3En', 'col3Ur',
+          'col4En', 'col4Ur'
+        ]) &&
+        labels.keys().hasOnly([
+          'col1En', 'col1Ur',
+          'col2En', 'col2Ur',
+          'col3En', 'col3Ur',
+          'col4En', 'col4Ur'
+        ]) &&
+        isValidString(labels.col1En, 0, 80) &&
+        isValidString(labels.col1Ur, 0, 80) &&
+        isValidString(labels.col2En, 0, 80) &&
+        isValidString(labels.col2Ur, 0, 80) &&
+        isValidString(labels.col3En, 0, 80) &&
+        isValidString(labels.col3Ur, 0, 80) &&
+        isValidString(labels.col4En, 0, 80) &&
+        isValidString(labels.col4Ur, 0, 80);
+    }
+
+    function isValidSettings(data) {
+      return hasRequiredFields([
+          'farmName',
+          'farmNameUr',
+          'location',
+          'locationUr',
+          'feedBagWeightKg',
+          'supervisorEditWindowHours',
+          'allowPartialBags',
+          'placementIsDayOne',
+          'mortalityLabels'
+        ]) &&
+        hasOnlyAllowedFields([
+          'farmName',
+          'farmNameUr',
+          'location',
+          'locationUr',
+          'feedBagWeightKg',
+          'supervisorEditWindowHours',
+          'allowPartialBags',
+          'placementIsDayOne',
+          'mortalityLabels'
+        ]) &&
+        isValidString(data.farmName, 1, 120) &&
+        isValidString(data.farmNameUr, 0, 120) &&
+        isValidString(data.location, 0, 200) &&
+        isValidString(data.locationUr, 0, 200) &&
+        isPositiveNumber(data.feedBagWeightKg, 500) &&
+        isNonNegativeNumber(data.supervisorEditWindowHours, 720) &&
+        data.allowPartialBags is bool &&
+        data.placementIsDayOne is bool &&
+        isValidMortalityLabels(data.mortalityLabels);
+    }
+
+    function isValidAuditLog(data, auditId) {
+      return hasRequiredFields([
+          'id',
+          'action',
+          'entityType',
+          'entityId',
+          'actorUid',
+          'actorName',
+          'timestamp',
+          'summary'
+        ]) &&
+        hasOnlyAllowedFields([
+          'id',
+          'action',
+          'entityType',
+          'entityId',
+          'actorUid',
+          'actorName',
+          'timestamp',
+          'summary',
+          'previousValue',
+          'newValue'
+        ]) &&
+        data.id == auditId &&
+        isValidString(data.id, 1, 120) &&
+        data.action in [
+          'LOG_CREATE',
+          'LOG_EDIT',
+          'LOG_BACKDATE',
+          'USER_PERMIT',
+          'USER_REJECT',
+          'FLOCK_CREATE',
+          'FLOCK_CLOSE',
+          'FLOCK_REOPEN',
+          'SETTINGS_UPDATE'
+        ] &&
+        data.entityType in ['dailyLog', 'user', 'flock', 'settings'] &&
+        isValidString(data.entityId, 1, 120) &&
+        isValidString(data.actorUid, 1, 128) &&
+        isValidString(data.actorName, 1, 120) &&
+        isValidIsoTimestamp(data.timestamp) &&
+        isValidString(data.summary, 1, 1000) &&
+        (!('previousValue' in data) || data.previousValue == null || (data.previousValue is map && data.previousValue.size() <= 50)) &&
+        (!('newValue' in data) || data.newValue == null || (data.newValue is map && data.newValue.size() <= 50));
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Employee profiles and permission status
+    match /users/{uid} {
+      allow read: if isAuthenticated();
+
+      // Users can create their own unprivileged profile on first Google Sign-In.
+      // Admins may also create user profiles.
+      allow create: if isAuthenticated() &&
+        isValidUser(request.resource.data, uid) &&
+        (
+          (
+            isOwner(uid) &&
+            request.resource.data.permitted == false &&
+            request.resource.data.get('isAdmin', false) == false &&
+            !('permittedAt' in request.resource.data) &&
+            !('permittedBy' in request.resource.data)
+          ) ||
+          isAdmin()
+        );
+
+      // Users can update only their own non-privileged profile fields.
+      // Admins can update permission/admin status on any user.
+      allow update: if isAuthenticated() &&
+        isValidUser(request.resource.data, uid) &&
+        areImmutableFieldsUnchanged(['uid', 'createdAt']) &&
+        (
+          (
+            isOwner(uid) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'displayName',
+              'photoURL',
+              'lastSeenAt'
+            ])
+          ) ||
+          isAdmin()
+        );
+
+      allow delete: if false;
+    }
+
+    // Farm metadata
+    match /farms/{farmId} {
+      allow read: if isAuthenticated();
+      allow create: if isAdmin() && isValidFarm(request.resource.data, farmId);
+      allow update: if isAdmin() &&
+        isValidFarm(request.resource.data, farmId) &&
+        areImmutableFieldsUnchanged(['id']);
+      allow delete: if false;
+    }
+
+    // Poultry sheds
+    match /sheds/{shedId} {
+      allow read: if isAuthenticated();
+      allow create: if isAdmin() && isValidShed(request.resource.data, shedId);
+      allow update: if isAdmin() &&
+        isValidShed(request.resource.data, shedId) &&
+        areImmutableFieldsUnchanged(['id']);
+      allow delete: if false;
+    }
+
+    // Broiler flocks
+    match /flocks/{flockId} {
+      allow read: if isAuthenticated();
+      allow create: if isAdmin() && isValidFlock(request.resource.data, flockId);
+      allow update: if isAdmin() &&
+        isValidFlock(request.resource.data, flockId) &&
+        areImmutableFieldsUnchanged(['id', 'createdAt']);
+      allow delete: if false;
+    }
+
+    // Daily feed and mortality ledger entries
+    match /dailyLogs/{logId} {
+      allow read: if isAuthenticated();
+
+      // Any authenticated employee can submit a log under their own UID.
+      // Entry status MUST match their server-verified permission level.
+      allow create: if isAuthenticated() &&
+        isValidDailyLog(request.resource.data, logId) &&
+        request.resource.data.submittedByUid == request.auth.uid &&
+        (
+          (
+            isPermitted() &&
+            request.resource.data.entryStatus == 'approved' &&
+            (!('approvedByUid' in request.resource.data) || request.resource.data.approvedByUid == request.auth.uid)
+          ) ||
+          (
+            !isPermitted() &&
+            request.resource.data.entryStatus == 'queued' &&
+            (!('approvedByUid' in request.resource.data) || request.resource.data.approvedByUid == null) &&
+            (!('approvedAt' in request.resource.data) || request.resource.data.approvedAt == null)
+          )
+        );
+
+      // Admins can update any log (approve/reject queued logs or edit entries).
+      // Permitted employees can edit already-approved logs without changing approval state.
+      // Non-permitted employees cannot modify or self-approve queued logs.
+      allow update: if isAuthenticated() &&
+        isValidDailyLog(request.resource.data, logId) &&
+        areImmutableFieldsUnchanged([
+          'id',
+          'flockId',
+          'date',
+          'submittedByUid',
+          'submittedByName',
+          'submittedByEmail',
+          'createdAt'
+        ]) &&
+        (
+          isAdmin() ||
+          (
+            isPermitted() &&
+            resource.data.entryStatus == 'approved' &&
+            request.resource.data.entryStatus == 'approved' &&
+            areImmutableFieldsUnchanged(['approvedByUid', 'approvedAt']) &&
+            (!('updatedByUid' in request.resource.data) || request.resource.data.updatedByUid == request.auth.uid)
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // Farm-wide settings (e.g., settings/farm)
+    match /settings/{docId} {
+      allow read: if isAuthenticated();
+      allow create: if isAdmin() && isValidSettings(request.resource.data);
+      allow update: if isAdmin() && isValidSettings(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Append-only audit trail
+    match /auditLogs/{auditId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+        isValidAuditLog(request.resource.data, auditId) &&
+        request.resource.data.actorUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

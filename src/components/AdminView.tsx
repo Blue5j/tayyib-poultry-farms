@@ -1,0 +1,853 @@
+import React, { useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Database,
+  History,
+  Lock,
+  Plus,
+  RotateCcw,
+  Save,
+  Settings,
+  ShieldCheck,
+  UserCheck,
+  Users,
+  X,
+} from 'lucide-react';
+import { getTodayIso } from '../lib/calculations';
+import { getStoredFirebaseConfig } from '../lib/firebase';
+import { useFarmStore } from '../lib/store';
+import type { FirebaseWebConfig, Flock, MortalityColumnLabels } from '../types';
+
+interface AdminViewProps {
+  onRequestAdminUnlock: () => void;
+}
+
+export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) => {
+  const {
+    isAdminMode,
+    isFirebaseLive,
+    sheds,
+    flocks,
+    users,
+    settings,
+    auditLogs,
+    queuedLogs,
+    t,
+    permitUser,
+    rejectQueuedLog,
+    createFlock,
+    closeFlock,
+    reopenFlock,
+    updateSettings,
+    updateFirebaseConfig,
+  } = useFarmStore();
+
+  // Mortality Labels & Farm Rules local draft
+  const [mortLabels, setMortLabels] = useState<MortalityColumnLabels>(settings.mortalityLabels);
+  const [bagWeightKg, setBagWeightKg] = useState<string>(String(settings.feedBagWeightKg));
+  const [editWindowHrs, setEditWindowHrs] = useState<string>(
+    String(settings.supervisorEditWindowHours)
+  );
+  const [allowPartialBags, setAllowPartialBags] = useState<boolean>(settings.allowPartialBags);
+  const [settingsSavedMsg, setSettingsSavedMsg] = useState<string>('');
+
+  // New Flock modal state
+  const [showNewFlockModal, setShowNewFlockModal] = useState(false);
+  const [nfNumber, setNfNumber] = useState('');
+  const [nfShedId, setNfShedId] = useState(sheds[0]?.id ?? 'shed-1');
+  const [nfPlacementDate, setNfPlacementDate] = useState(getTodayIso());
+  const [nfBirds, setNfBirds] = useState('12000');
+  const [nfBreed, setNfBreed] = useState('Ross 308');
+  const [nfSupplier, setNfSupplier] = useState('Sabirs Hatchery');
+  const [nfSupervisor, setNfSupervisor] = useState('Ashraf');
+  const [nfError, setNfError] = useState('');
+  const [overlapFlock, setOverlapFlock] = useState<Flock | null>(null);
+
+  // Close/Reopen Flock action state
+  const [lifecycleTarget, setLifecycleTarget] = useState<{
+    mode: 'close' | 'reopen';
+    flock: Flock;
+  } | null>(null);
+  const [lifecycleDate, setLifecycleDate] = useState(getTodayIso());
+  const [lifecycleReason, setLifecycleReason] = useState('');
+
+  // Firebase Config Editor
+  const existingFb = getStoredFirebaseConfig();
+  const [fbCfg, setFbCfg] = useState<FirebaseWebConfig>(
+    existingFb ?? {
+      apiKey: '',
+      authDomain: '',
+      projectId: '',
+      storageBucket: '',
+      messagingSenderId: '',
+      appId: '',
+    }
+  );
+  const [fbMsg, setFbMsg] = useState('');
+
+  if (!isAdminMode) {
+    return (
+      <div className="ledger-panel" style={{ maxWidth: 520, margin: '24px auto' }}>
+        <div className="ledger-panel-header">
+          <h2 className="ledger-panel-title">
+            <Lock size={16} />
+            <span>{t('adminLockedTitle')}</span>
+          </h2>
+        </div>
+        <div className="ledger-panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <p style={{ margin: 0, color: 'var(--ink-secondary)' }}>{t('adminLockedDesc')}</p>
+          <button type="button" className="btn btn-primary" onClick={onRequestAdminUnlock}>
+            <Lock size={16} />
+            <span>{t('enterAdminPassword')}</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const permittedUsers = users.filter((u) => u.permitted);
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const bw = Number(bagWeightKg);
+    const ew = Number(editWindowHrs);
+    await updateSettings({
+      feedBagWeightKg: Number.isFinite(bw) && bw > 0 ? bw : 50,
+      supervisorEditWindowHours: Number.isFinite(ew) && ew >= 0 ? ew : 48,
+      allowPartialBags,
+      mortalityLabels: mortLabels,
+    });
+    setSettingsSavedMsg(t('settingsSaved'));
+    setTimeout(() => setSettingsSavedMsg(''), 3000);
+  };
+
+  const handleCreateFlock = async (forceOverlap = false) => {
+    setNfError('');
+    const birds = Number(nfBirds);
+    if (!nfNumber.trim() || !Number.isFinite(birds) || birds <= 0) {
+      setNfError('Flock number and positive initial bird count are required.');
+      return;
+    }
+    const res = await createFlock({
+      flockNumber: nfNumber.trim(),
+      shedId: nfShedId,
+      placementDate: nfPlacementDate,
+      initialBirdCount: Math.round(birds),
+      breed: nfBreed,
+      docSupplier: nfSupplier,
+      supervisorName: nfSupervisor,
+      forceOverlap,
+    });
+    if (!res.ok) {
+      setNfError(res.error ?? 'Failed to create flock.');
+      if (res.overlapFlock) {
+        setOverlapFlock(res.overlapFlock);
+      }
+      return;
+    }
+    setOverlapFlock(null);
+    setShowNewFlockModal(false);
+    setNfNumber('');
+  };
+
+  const handleConfirmLifecycle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!lifecycleTarget) return;
+    if (lifecycleTarget.mode === 'close') {
+      await closeFlock(lifecycleTarget.flock.id, lifecycleDate, lifecycleReason.trim());
+    } else {
+      await reopenFlock(
+        lifecycleTarget.flock.id,
+        lifecycleReason.trim() || 'Reopened by Admin for adjustment'
+      );
+    }
+    setLifecycleTarget(null);
+    setLifecycleReason('');
+  };
+
+  const handleSaveFirebase = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!fbCfg.apiKey.trim() || !fbCfg.projectId.trim()) {
+      setFbMsg('API Key and Project ID are required.');
+      return;
+    }
+    updateFirebaseConfig({
+      apiKey: fbCfg.apiKey.trim(),
+      authDomain: fbCfg.authDomain.trim() || `${fbCfg.projectId.trim()}.firebaseapp.com`,
+      projectId: fbCfg.projectId.trim(),
+      storageBucket: fbCfg.storageBucket.trim() || `${fbCfg.projectId.trim()}.appspot.com`,
+      messagingSenderId: fbCfg.messagingSenderId.trim(),
+      appId: fbCfg.appId.trim(),
+    });
+    setFbMsg('Firebase config saved. Reload or sign in with Google to sync.');
+  };
+
+  return (
+    <div>
+      {/* 1. PENDING USER APPROVALS (QUEUED FIRST ENTRIES) */}
+      <div className="ledger-panel">
+        <div
+          className="ledger-panel-header"
+          style={{
+            backgroundColor: queuedLogs.length > 0 ? 'var(--warn-bg)' : 'var(--bg-subtle)',
+          }}
+        >
+          <h2 className="ledger-panel-title">
+            <UserCheck size={16} />
+            <span>{t('pendingQueueTitle')}</span>
+          </h2>
+          <span className="badge badge-warn mono">{queuedLogs.length}</span>
+        </div>
+
+        <div className="ledger-panel-body">
+          {queuedLogs.length === 0 ? (
+            <div style={{ color: 'var(--ink-muted)', fontSize: 13 }}>{t('noPendingQueue')}</div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {queuedLogs.map((q) => {
+                const flock = flocks.find((f) => f.id === q.flockId);
+                return (
+                  <div
+                    key={q.id}
+                    style={{
+                      border: '2px solid var(--warn-border)',
+                      backgroundColor: 'var(--warn-bg)',
+                      padding: 12,
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 12,
+                    }}
+                  >
+                    <div style={{ minWidth: 240, flex: '1 1 300px' }}>
+                      <div style={{ fontWeight: 700, fontSize: 15 }}>
+                        {q.submittedByName}{' '}
+                        <span className="mono" style={{ fontSize: 12, fontWeight: 400 }}>
+                          ({q.submittedByEmail})
+                        </span>
+                      </div>
+                      <div className="mono" style={{ fontSize: 13, marginTop: 4 }}>
+                        {flock?.flockNumber ?? q.flockId} · {q.date} · Feed:{' '}
+                        <strong>
+                          {q.dayFeedBags}+{q.nightFeedBags} bags
+                        </strong>{' '}
+                        · Mort:{' '}
+                        <strong>
+                          {q.dayMortality ?? '—'}+{q.nightMortality ?? '—'}
+                        </strong>
+                      </div>
+                      {q.remarks && (
+                        <div dir="auto" style={{ fontSize: 13, marginTop: 4 }}>
+                          {q.remarks}
+                        </div>
+                      )}
+                    </div>
+
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-feed"
+                        onClick={() => void permitUser(q.submittedByUid)}
+                      >
+                        <CheckCircle2 size={15} />
+                        <span>{t('permitUserPermanent')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-danger"
+                        onClick={() => void rejectQueuedLog(q.id)}
+                      >
+                        <span>{t('rejectEntry')}</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* 2. AUTHORIZED EMPLOYEES */}
+      <div className="ledger-panel">
+        <div className="ledger-panel-header">
+          <h2 className="ledger-panel-title">
+            <Users size={16} />
+            <span>{t('authorizedEmployeesTitle')}</span>
+          </h2>
+          <span className="mono" style={{ fontSize: 12 }}>
+            {permittedUsers.length}
+          </span>
+        </div>
+        <div className="table-scroll" style={{ border: 'none' }}>
+          <table className="ledger-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Status</th>
+                <th>Permitted By</th>
+              </tr>
+            </thead>
+            <tbody>
+              {permittedUsers.map((u) => (
+                <tr key={u.uid}>
+                  <td style={{ fontWeight: 700 }}>{u.displayName}</td>
+                  <td className="mono">{u.email}</td>
+                  <td>
+                    <span className="badge badge-feed">
+                      {u.isAdmin ? 'Admin / Permitted' : 'Permitted'}
+                    </span>
+                  </td>
+                  <td>{u.permittedBy ?? 'System'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* 3. FLOCK LIFECYCLE */}
+      <div className="ledger-panel">
+        <div className="ledger-panel-header">
+          <h2 className="ledger-panel-title">
+            <ShieldCheck size={16} />
+            <span>{t('flockLifecycleTitle')}</span>
+          </h2>
+          <button
+            type="button"
+            className="btn btn-sm btn-primary"
+            onClick={() => {
+              setNfError('');
+              setOverlapFlock(null);
+              setShowNewFlockModal(true);
+            }}
+          >
+            <Plus size={14} />
+            <span>{t('newFlockBtn')}</span>
+          </button>
+        </div>
+
+        <div className="table-scroll" style={{ border: 'none' }}>
+          <table className="ledger-table">
+            <thead>
+              <tr>
+                <th>Flock #</th>
+                <th>Shed</th>
+                <th>Placed</th>
+                <th>Birds Placed</th>
+                <th>Breed / Supplier</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {flocks.map((f) => (
+                <tr key={f.id}>
+                  <td className="mono" style={{ fontWeight: 700 }}>
+                    {f.flockNumber}
+                  </td>
+                  <td>{f.shedName}</td>
+                  <td className="mono">{f.placementDate}</td>
+                  <td className="num-cell">{f.initialBirdCount.toLocaleString()}</td>
+                  <td>
+                    {f.breed} · {f.docSupplier}
+                  </td>
+                  <td>
+                    <span className={`badge ${f.status === 'active' ? 'badge-feed' : 'badge-neutral'}`}>
+                      {f.status === 'active' ? t('statusActive') : `${t('statusClosed')} (${f.closureDate ?? ''})`}
+                    </span>
+                  </td>
+                  <td>
+                    {f.status === 'active' ? (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => {
+                          setLifecycleDate(getTodayIso());
+                          setLifecycleReason('');
+                          setLifecycleTarget({ mode: 'close', flock: f });
+                        }}
+                      >
+                        {t('closeFlockBtn')}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-warn"
+                        onClick={() => {
+                          setLifecycleReason('');
+                          setLifecycleTarget({ mode: 'reopen', flock: f });
+                        }}
+                      >
+                        <RotateCcw size={13} />
+                        <span>{t('reopenFlockBtn')}</span>
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* 4. MORTALITY COLUMN LABELS & FARM RULES */}
+      <form className="ledger-panel" onSubmit={handleSaveSettings}>
+        <div className="ledger-panel-header">
+          <h2 className="ledger-panel-title">
+            <Settings size={16} />
+            <span>
+              {t('mortalityLabelsTitle')} &amp; {t('farmRulesTitle')}
+            </span>
+          </h2>
+        </div>
+        <div className="ledger-panel-body">
+          <div className="field-grid-4" style={{ marginBottom: 14 }}>
+            <div className="field">
+              <label className="field-label">Col 1 (EN)</label>
+              <input
+                className="field-input"
+                value={mortLabels.col1En}
+                onChange={(e) => setMortLabels({ ...mortLabels, col1En: e.target.value })}
+              />
+              <input
+                className="field-input"
+                dir="rtl"
+                value={mortLabels.col1Ur}
+                onChange={(e) => setMortLabels({ ...mortLabels, col1Ur: e.target.value })}
+              />
+            </div>
+
+            <div className="field">
+              <label className="field-label">Col 2 (EN)</label>
+              <input
+                className="field-input"
+                value={mortLabels.col2En}
+                onChange={(e) => setMortLabels({ ...mortLabels, col2En: e.target.value })}
+              />
+              <input
+                className="field-input"
+                dir="rtl"
+                value={mortLabels.col2Ur}
+                onChange={(e) => setMortLabels({ ...mortLabels, col2Ur: e.target.value })}
+              />
+            </div>
+
+            <div className="field">
+              <label className="field-label">Col 3 (EN)</label>
+              <input
+                className="field-input"
+                value={mortLabels.col3En}
+                onChange={(e) => setMortLabels({ ...mortLabels, col3En: e.target.value })}
+              />
+              <input
+                className="field-input"
+                dir="rtl"
+                value={mortLabels.col3Ur}
+                onChange={(e) => setMortLabels({ ...mortLabels, col3Ur: e.target.value })}
+              />
+            </div>
+
+            <div className="field">
+              <label className="field-label">Col 4 (EN)</label>
+              <input
+                className="field-input"
+                value={mortLabels.col4En}
+                onChange={(e) => setMortLabels({ ...mortLabels, col4En: e.target.value })}
+              />
+              <input
+                className="field-input"
+                dir="rtl"
+                value={mortLabels.col4Ur}
+                onChange={(e) => setMortLabels({ ...mortLabels, col4Ur: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <div className="field-grid-3" style={{ marginBottom: 14 }}>
+            <div className="field">
+              <label className="field-label" htmlFor="bag-weight-input">
+                {t('feedBagWeightKg')}
+              </label>
+              <input
+                id="bag-weight-input"
+                type="number"
+                className="field-input field-input-num"
+                value={bagWeightKg}
+                onChange={(e) => setBagWeightKg(e.target.value)}
+                min={1}
+              />
+            </div>
+
+            <div className="field">
+              <label className="field-label" htmlFor="edit-window-input">
+                {t('editWindowHours')}
+              </label>
+              <input
+                id="edit-window-input"
+                type="number"
+                className="field-input field-input-num"
+                value={editWindowHrs}
+                onChange={(e) => setEditWindowHrs(e.target.value)}
+                min={0}
+              />
+            </div>
+
+            <div className="field" style={{ justifyContent: 'center' }}>
+              <label
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  cursor: 'pointer',
+                  fontWeight: 600,
+                  marginTop: 18,
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={allowPartialBags}
+                  onChange={(e) => setAllowPartialBags(e.target.checked)}
+                  style={{ width: 20, height: 20 }}
+                />
+                <span>{t('allowPartialBags')}</span>
+              </label>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <button type="submit" className="btn btn-primary btn-sm">
+              <Save size={15} />
+              <span>{t('saveSettings')}</span>
+            </button>
+            {settingsSavedMsg && (
+              <span className="badge badge-feed">{settingsSavedMsg}</span>
+            )}
+          </div>
+        </div>
+      </form>
+
+      {/* 5. FIREBASE CONFIGURATION */}
+      <form className="ledger-panel" onSubmit={handleSaveFirebase}>
+        <div className="ledger-panel-header">
+          <h2 className="ledger-panel-title">
+            <Database size={16} />
+            <span>{t('firebaseConfigTitle')}</span>
+          </h2>
+          <span className={`badge ${isFirebaseLive ? 'badge-feed' : 'badge-warn'}`}>
+            {isFirebaseLive ? t('firebaseConnected') : t('firebaseNotConfigured')}
+          </span>
+        </div>
+        <div className="ledger-panel-body">
+          <div className="field-grid-3" style={{ marginBottom: 12 }}>
+            <div className="field">
+              <label className="field-label">apiKey</label>
+              <input
+                className="field-input mono"
+                value={fbCfg.apiKey}
+                onChange={(e) => setFbCfg({ ...fbCfg, apiKey: e.target.value })}
+                placeholder="AIzaSy..."
+              />
+            </div>
+            <div className="field">
+              <label className="field-label">projectId</label>
+              <input
+                className="field-input mono"
+                value={fbCfg.projectId}
+                onChange={(e) => setFbCfg({ ...fbCfg, projectId: e.target.value })}
+                placeholder="tayyib-poultry-farms"
+              />
+            </div>
+            <div className="field">
+              <label className="field-label">authDomain</label>
+              <input
+                className="field-input mono"
+                value={fbCfg.authDomain}
+                onChange={(e) => setFbCfg({ ...fbCfg, authDomain: e.target.value })}
+                placeholder="project.firebaseapp.com"
+              />
+            </div>
+            <div className="field">
+              <label className="field-label">storageBucket</label>
+              <input
+                className="field-input mono"
+                value={fbCfg.storageBucket}
+                onChange={(e) => setFbCfg({ ...fbCfg, storageBucket: e.target.value })}
+              />
+            </div>
+            <div className="field">
+              <label className="field-label">messagingSenderId</label>
+              <input
+                className="field-input mono"
+                value={fbCfg.messagingSenderId}
+                onChange={(e) => setFbCfg({ ...fbCfg, messagingSenderId: e.target.value })}
+              />
+            </div>
+            <div className="field">
+              <label className="field-label">appId</label>
+              <input
+                className="field-input mono"
+                value={fbCfg.appId}
+                onChange={(e) => setFbCfg({ ...fbCfg, appId: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <button type="submit" className="btn btn-sm btn-primary">
+              {t('saveFirebaseConfig')}
+            </button>
+            {isFirebaseLive && (
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => {
+                  updateFirebaseConfig(null);
+                  setFbMsg('Cleared Firebase config. Running in local demo mode.');
+                }}
+              >
+                {t('clearFirebaseConfig')}
+              </button>
+            )}
+            {fbMsg && <span className="badge badge-neutral">{fbMsg}</span>}
+          </div>
+        </div>
+      </form>
+
+      {/* 6. AUDIT TRAIL */}
+      <div className="ledger-panel">
+        <div className="ledger-panel-header">
+          <h2 className="ledger-panel-title">
+            <History size={16} />
+            <span>{t('auditTrailTitle')}</span>
+          </h2>
+          <span className="mono" style={{ fontSize: 12 }}>
+            {auditLogs.length} events
+          </span>
+        </div>
+        <div className="table-scroll" style={{ border: 'none' }}>
+          <table className="ledger-table">
+            <thead>
+              <tr>
+                <th>Timestamp</th>
+                <th>Action</th>
+                <th>User</th>
+                <th>Summary</th>
+              </tr>
+            </thead>
+            <tbody>
+              {auditLogs.slice(0, 40).map((a) => (
+                <tr key={a.id}>
+                  <td className="mono" style={{ whiteSpace: 'nowrap', fontSize: 12 }}>
+                    {a.timestamp.replace('T', ' ').slice(0, 19)}
+                  </td>
+                  <td>
+                    <span className="badge badge-neutral mono">{a.action}</span>
+                  </td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{a.actorName}</td>
+                  <td style={{ fontSize: 13 }}>{a.summary}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* NEW FLOCK MODAL */}
+      {showNewFlockModal && (
+        <div className="modal-backdrop no-print" role="dialog" aria-modal="true">
+          <div className="modal-box">
+            <div className="modal-head">
+              <span style={{ fontWeight: 700 }}>{t('newFlockBtn')}</span>
+              <button
+                type="button"
+                className="hdr-btn"
+                onClick={() => setShowNewFlockModal(false)}
+                style={{ minHeight: 30, padding: '4px 6px' }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <div className="field-grid">
+                <div className="field">
+                  <label className="field-label">Flock # *</label>
+                  <input
+                    className="field-input mono"
+                    value={nfNumber}
+                    onChange={(e) => setNfNumber(e.target.value)}
+                    placeholder="FLK-2026-05"
+                  />
+                </div>
+                <div className="field">
+                  <label className="field-label">Shed *</label>
+                  <select
+                    className="field-select"
+                    value={nfShedId}
+                    onChange={(e) => setNfShedId(e.target.value)}
+                  >
+                    {sheds.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="field-grid">
+                <div className="field">
+                  <label className="field-label">Placement Date *</label>
+                  <input
+                    type="date"
+                    className="field-input mono"
+                    value={nfPlacementDate}
+                    onChange={(e) => setNfPlacementDate(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label className="field-label">Initial Birds *</label>
+                  <input
+                    type="number"
+                    className="field-input field-input-num"
+                    value={nfBirds}
+                    onChange={(e) => setNfBirds(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="field-grid">
+                <div className="field">
+                  <label className="field-label">Breed</label>
+                  <input
+                    className="field-input"
+                    value={nfBreed}
+                    onChange={(e) => setNfBreed(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label className="field-label">DOC Supplier</label>
+                  <input
+                    className="field-input"
+                    value={nfSupplier}
+                    onChange={(e) => setNfSupplier(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="field">
+                <label className="field-label">Supervisor</label>
+                <input
+                  className="field-input"
+                  value={nfSupervisor}
+                  onChange={(e) => setNfSupervisor(e.target.value)}
+                />
+              </div>
+
+              {nfError && (
+                <div className="notice-box notice-warn" style={{ marginBottom: 0 }}>
+                  <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+                  <span>{nfError}</span>
+                </div>
+              )}
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setShowNewFlockModal(false)}
+                >
+                  {t('cancel')}
+                </button>
+                {overlapFlock ? (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-danger"
+                    onClick={() => void handleCreateFlock(true)}
+                  >
+                    Confirm Overlap &amp; Create
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary"
+                    onClick={() => void handleCreateFlock(false)}
+                  >
+                    Create Flock
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CLOSE / REOPEN FLOCK MODAL */}
+      {lifecycleTarget && (
+        <div className="modal-backdrop no-print" role="dialog" aria-modal="true">
+          <div className="modal-box">
+            <div className="modal-head">
+              <span style={{ fontWeight: 700 }}>
+                {lifecycleTarget.mode === 'close' ? t('closeFlockBtn') : t('reopenFlockBtn')} —{' '}
+                {lifecycleTarget.flock.flockNumber}
+              </span>
+              <button
+                type="button"
+                className="hdr-btn"
+                onClick={() => setLifecycleTarget(null)}
+                style={{ minHeight: 30, padding: '4px 6px' }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <form className="modal-body" onSubmit={handleConfirmLifecycle}>
+              {lifecycleTarget.mode === 'close' && (
+                <div className="field" style={{ marginBottom: 12 }}>
+                  <label className="field-label">Closure Date</label>
+                  <input
+                    type="date"
+                    className="field-input mono"
+                    value={lifecycleDate}
+                    onChange={(e) => setLifecycleDate(e.target.value)}
+                    required
+                  />
+                </div>
+              )}
+
+              <div className="field">
+                <label className="field-label">Reason / Notes</label>
+                <input
+                  className="field-input"
+                  value={lifecycleReason}
+                  onChange={(e) => setLifecycleReason(e.target.value)}
+                  placeholder={
+                    lifecycleTarget.mode === 'close'
+                      ? 'e.g. Flock sold / shed cleared'
+                      : 'e.g. Backdated mortality correction'
+                  }
+                  required={lifecycleTarget.mode === 'reopen'}
+                />
+              </div>
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setLifecycleTarget(null)}
+                >
+                  {t('cancel')}
+                </button>
+                <button type="submit" className="btn btn-sm btn-primary">
+                  Confirm
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
