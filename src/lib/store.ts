@@ -306,13 +306,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, [users, currentUser]);
 
-  // Subscribe to Firebase Auth & Firestore when configured
+  // Subscribe to Firebase Auth & Firestore when configured (only attach Firestore listeners after sign-in)
   useEffect(() => {
     if (!isFirebaseLive) return;
     const services = getFirebaseServices();
     if (!services) return;
 
+    let unsubData: Array<() => void> = [];
+    const clearDataSubs = () => {
+      unsubData.forEach((u) => u());
+      unsubData = [];
+    };
+
     const unsubAuth = onAuthStateChanged(services.auth, async (fbUser) => {
+      clearDataSubs();
       if (!fbUser) {
         setCurrentUser(null);
         return;
@@ -334,50 +341,68 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       } catch {
         // Offline cache will sync when back online
       }
-    });
 
-    const unsubFlocks = onSnapshot(collection(services.db, 'flocks'), (snap) => {
-      if (!snap.empty) {
-        setFlocks(snap.docs.map((d) => d.data() as Flock));
-      }
-      setHasPendingWrites(snap.metadata.hasPendingWrites);
-    });
+      const onErr = () => {
+        // Ignore transient permission/offline snapshot errors
+      };
 
-    const unsubLogs = onSnapshot(collection(services.db, 'dailyLogs'), (snap) => {
-      if (!snap.empty) {
-        setLogs(snap.docs.map((d) => d.data() as DailyLog));
-      }
-      setHasPendingWrites(snap.metadata.hasPendingWrites);
-    });
-
-    const unsubUsers = onSnapshot(collection(services.db, 'users'), (snap) => {
-      if (!snap.empty) {
-        setUsers(snap.docs.map((d) => d.data() as UserProfile));
-      }
-    });
-
-    const unsubSettings = onSnapshot(doc(services.db, 'settings', 'farm'), (snap) => {
-      if (snap.exists()) {
-        setSettings((prev) => ({ ...prev, ...(snap.data() as Partial<FarmSettings>) }));
-      }
-    });
-
-    const unsubAudit = onSnapshot(collection(services.db, 'auditLogs'), (snap) => {
-      if (!snap.empty) {
-        const items = snap.docs
-          .map((d) => d.data() as AuditLog)
-          .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
-        setAuditLogs(items);
-      }
+      unsubData = [
+        onSnapshot(
+          collection(services.db, 'flocks'),
+          (snap) => {
+            if (!snap.empty) {
+              setFlocks(snap.docs.map((d) => d.data() as Flock));
+            }
+            setHasPendingWrites(snap.metadata.hasPendingWrites);
+          },
+          onErr
+        ),
+        onSnapshot(
+          collection(services.db, 'dailyLogs'),
+          (snap) => {
+            if (!snap.empty) {
+              setLogs(snap.docs.map((d) => d.data() as DailyLog));
+            }
+            setHasPendingWrites(snap.metadata.hasPendingWrites);
+          },
+          onErr
+        ),
+        onSnapshot(
+          collection(services.db, 'users'),
+          (snap) => {
+            if (!snap.empty) {
+              setUsers(snap.docs.map((d) => d.data() as UserProfile));
+            }
+          },
+          onErr
+        ),
+        onSnapshot(
+          doc(services.db, 'settings', 'farm'),
+          (snap) => {
+            if (snap.exists()) {
+              setSettings((prev) => ({ ...prev, ...(snap.data() as Partial<FarmSettings>) }));
+            }
+          },
+          onErr
+        ),
+        onSnapshot(
+          collection(services.db, 'auditLogs'),
+          (snap) => {
+            if (!snap.empty) {
+              const items = snap.docs
+                .map((d) => d.data() as AuditLog)
+                .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+              setAuditLogs(items);
+            }
+          },
+          onErr
+        ),
+      ];
     });
 
     return () => {
+      clearDataSubs();
       unsubAuth();
-      unsubFlocks();
-      unsubLogs();
-      unsubUsers();
-      unsubSettings();
-      unsubAudit();
     };
   }, [isFirebaseLive]);
 
@@ -422,7 +447,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       };
       setAuditLogs((prev) => [entry, ...prev]);
       const services = isFirebaseLive ? getFirebaseServices() : null;
-      if (services) {
+      if (services?.auth.currentUser) {
         try {
           await setDoc(doc(services.db, 'auditLogs', entry.id), entry);
         } catch {
@@ -624,7 +649,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       });
 
       const services = isFirebaseLive ? getFirebaseServices() : null;
-      if (services) {
+      if (services?.auth.currentUser) {
         try {
           await setDoc(doc(services.db, 'dailyLogs', id), newLog);
         } catch {
@@ -668,7 +693,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setLogs(nextLogs);
 
       const services = isFirebaseLive ? getFirebaseServices() : null;
-      if (services) {
+      if (services?.auth.currentUser) {
         try {
           const batch = writeBatch(services.db);
           const updatedUser = nextUsers.find((u) => u.uid === targetUid);
@@ -712,7 +737,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setLogs((prev) => prev.map((l) => (l.id === logId ? updated : l)));
 
       const services = isFirebaseLive ? getFirebaseServices() : null;
-      if (services) {
+      if (services?.auth.currentUser) {
         try {
           await setDoc(doc(services.db, 'dailyLogs', logId), updated, { merge: true });
         } catch {
@@ -777,7 +802,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setSelectedFlockId(flock.id);
 
       const services = isFirebaseLive ? getFirebaseServices() : null;
-      if (services) {
+      if (services?.auth.currentUser) {
         try {
           await setDoc(doc(services.db, 'flocks', flock.id), flock);
         } catch {
@@ -814,7 +839,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setFlocks((prev) => prev.map((f) => (f.id === flockId ? updated : f)));
 
       const services = isFirebaseLive ? getFirebaseServices() : null;
-      if (services) {
+      if (services?.auth.currentUser) {
         try {
           await setDoc(doc(services.db, 'flocks', flockId), updated, { merge: true });
         } catch {
@@ -849,7 +874,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setFlocks((prev) => prev.map((f) => (f.id === flockId ? updated : f)));
 
       const services = isFirebaseLive ? getFirebaseServices() : null;
-      if (services) {
+      if (services?.auth.currentUser) {
         try {
           await setDoc(doc(services.db, 'flocks', flockId), updated);
         } catch {
@@ -883,7 +908,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setSettings(nextSettings);
 
       const services = isFirebaseLive ? getFirebaseServices() : null;
-      if (services) {
+      if (services?.auth.currentUser) {
         try {
           await setDoc(doc(services.db, 'settings', 'farm'), nextSettings, { merge: true });
         } catch {

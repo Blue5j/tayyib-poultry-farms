@@ -19,6 +19,16 @@ import type { FirebaseWebConfig } from '../types';
 const CONFIG_STORAGE_KEY = 'tpf_firebase_config_v1';
 export const SHEETS_SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
 
+export const DEFAULT_FIREBASE_CONFIG: FirebaseWebConfig = {
+  apiKey: 'AIzaSyAisBofmLraz4JYF-uA720j36WqZMfahgM',
+  authDomain: 'tayyib-poultry-farms.firebaseapp.com',
+  projectId: 'tayyib-poultry-farms',
+  storageBucket: 'tayyib-poultry-farms.firebasestorage.app',
+  messagingSenderId: '206727257913',
+  appId: '1:206727257913:web:3b91e274b5cd35baeb52e8',
+  measurementId: 'G-F4XR0TS2J1',
+};
+
 let cachedServices: { app: FirebaseApp; auth: Auth; db: Firestore } | null = null;
 
 function readEnvFirebaseConfig(): FirebaseWebConfig | null {
@@ -28,37 +38,44 @@ function readEnvFirebaseConfig(): FirebaseWebConfig | null {
       apiKey: String(env.VITE_FIREBASE_API_KEY),
       authDomain: String(env.VITE_FIREBASE_AUTH_DOMAIN || `${env.VITE_FIREBASE_PROJECT_ID}.firebaseapp.com`),
       projectId: String(env.VITE_FIREBASE_PROJECT_ID),
-      storageBucket: String(env.VITE_FIREBASE_STORAGE_BUCKET || `${env.VITE_FIREBASE_PROJECT_ID}.appspot.com`),
+      storageBucket: String(env.VITE_FIREBASE_STORAGE_BUCKET || `${env.VITE_FIREBASE_PROJECT_ID}.firebasestorage.app`),
       messagingSenderId: String(env.VITE_FIREBASE_MESSAGING_SENDER_ID || ''),
       appId: String(env.VITE_FIREBASE_APP_ID || ''),
+      measurementId: env.VITE_FIREBASE_MEASUREMENT_ID ? String(env.VITE_FIREBASE_MEASUREMENT_ID) : undefined,
     };
   }
   return null;
 }
 
 export function getStoredFirebaseConfig(): FirebaseWebConfig | null {
+  if (typeof window !== 'undefined') {
+    try {
+      const raw = window.localStorage.getItem(CONFIG_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<FirebaseWebConfig>;
+        if (parsed.apiKey && parsed.projectId) {
+          return {
+            apiKey: parsed.apiKey,
+            authDomain: parsed.authDomain || `${parsed.projectId}.firebaseapp.com`,
+            projectId: parsed.projectId,
+            storageBucket: parsed.storageBucket || `${parsed.projectId}.firebasestorage.app`,
+            messagingSenderId: parsed.messagingSenderId || '',
+            appId: parsed.appId || '',
+            measurementId: parsed.measurementId,
+          };
+        }
+      }
+    } catch {
+      // ignore malformed localStorage
+    }
+  }
+
   const envCfg = readEnvFirebaseConfig();
   if (envCfg) return envCfg;
 
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = window.localStorage.getItem(CONFIG_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<FirebaseWebConfig>;
-    if (parsed.apiKey && parsed.projectId) {
-      return {
-        apiKey: parsed.apiKey,
-        authDomain: parsed.authDomain || `${parsed.projectId}.firebaseapp.com`,
-        projectId: parsed.projectId,
-        storageBucket: parsed.storageBucket || `${parsed.projectId}.appspot.com`,
-        messagingSenderId: parsed.messagingSenderId || '',
-        appId: parsed.appId || '',
-      };
-    }
-  } catch {
-    // ignore malformed localStorage
-  }
-  return null;
+  if (import.meta.env.MODE === 'test') return null;
+
+  return DEFAULT_FIREBASE_CONFIG;
 }
 
 export function saveFirebaseConfig(config: FirebaseWebConfig): void {
