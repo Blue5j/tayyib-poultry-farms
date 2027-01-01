@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { AlertTriangle, Calendar, ChevronDown, ChevronUp } from 'lucide-react';
+import { AlertTriangle, BarChart3, Calendar, ChevronDown, ChevronUp } from 'lucide-react';
 import { getHealthTagLabel } from '../lib/i18n';
 import { useFarmStore } from '../lib/store';
 import type { ComputedDailyLog, HealthTag } from '../types';
@@ -299,8 +299,94 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
 
   if (!activeFlock || !summary) {
     return (
-      <div style={{ ...cardStyle, padding: 24 }}>
-        <p style={{ margin: 0, fontSize: 14, color: '#5F6368' }}>{t('noLogsYet')}</p>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        {/* Overall Farm KPI Strip even when 0 flocks exist */}
+        <section
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))',
+            gap: 12,
+          }}
+        >
+          <div style={{ ...cardStyle, padding: '16px 20px' }}>
+            <div style={{ fontSize: 13, fontWeight: 500, color: '#5F6368' }}>
+              {t('totalSheds')}
+            </div>
+            <div style={{ ...monoStyle, fontSize: 28, fontWeight: 600, color: '#202124', marginTop: 6 }}>
+              {sheds.length}
+            </div>
+          </div>
+
+          <div style={{ ...cardStyle, padding: '16px 20px' }}>
+            <div style={{ fontSize: 13, fontWeight: 500, color: '#5F6368' }}>
+              {t('activeFlocks')}
+            </div>
+            <div style={{ ...monoStyle, fontSize: 28, fontWeight: 600, color: '#0D6E52', marginTop: 6 }}>
+              0
+            </div>
+          </div>
+
+          <div style={{ ...cardStyle, padding: '16px 20px' }}>
+            <div style={{ fontSize: 13, fontWeight: 500, color: '#5F6368' }}>
+              {t('completedFlocks')}
+            </div>
+            <div style={{ ...monoStyle, fontSize: 28, fontWeight: 600, color: '#202124', marginTop: 6 }}>
+              0
+            </div>
+          </div>
+
+          <div style={{ ...cardStyle, padding: '16px 20px' }}>
+            <div style={{ fontSize: 13, fontWeight: 500, color: '#5F6368' }}>
+              {t('missingLogs')}
+            </div>
+            <div style={{ ...monoStyle, fontSize: 28, fontWeight: 600, color: '#202124', marginTop: 6 }}>
+              0
+            </div>
+          </div>
+        </section>
+
+        <section
+          style={{
+            ...cardStyle,
+            padding: '40px 24px',
+            textAlign: 'center',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 12,
+          }}
+        >
+          <div
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: 12,
+              backgroundColor: '#E6F4EF',
+              color: '#0D6E52',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <BarChart3 size={24} strokeWidth={1.8} />
+          </div>
+          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, color: '#202124' }}>
+            {language === 'ur' ? 'ابھی تک کوئی فلاک شامل نہیں کیا گیا' : 'No flocks created yet'}
+          </h2>
+          <p
+            style={{
+              margin: 0,
+              maxWidth: 460,
+              fontSize: 14,
+              lineHeight: language === 'ur' ? 1.8 : 1.6,
+              color: '#5F6368',
+            }}
+          >
+            {language === 'ur'
+              ? 'اپنا پہلا فلاک بنانے کے لیے ایڈمن موڈ کھولیں اور ایڈمن ٹیب میں جائیں۔ روزانہ لاگ درج ہوتے ہی فیڈ، اموات کے گراف اور صحت کی ٹائم لائن یہاں ظاہر ہوگی۔'
+              : 'Unlock Admin Mode and open the Admin tab to create your first flock. Once daily logs are recorded, feed trends, mortality charts, and health timelines will appear here.'}
+          </p>
+        </section>
       </div>
     );
   }

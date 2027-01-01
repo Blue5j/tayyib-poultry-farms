@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
@@ -46,13 +47,13 @@ import {
   signOutFirebase,
 } from './firebase';
 import { translate, type TranslationKey } from './i18n';
-import { buildSampleData, DEFAULT_SETTINGS } from './sampleData';
+import { DEFAULT_SETTINGS, SAMPLE_SHEDS } from './sampleData';
 
 export const ADMIN_PASSWORD = 'muhammad1numan1ahsan';
 
-const LOCAL_STATE_KEY = 'tpf_ledger_state_v1';
+const LOCAL_STATE_KEY = 'tpf_state_v2';
+const SESSION_STORAGE_KEY = 'tpf_session_v2';
 const LANG_STORAGE_KEY = 'tpf_lang_v1';
-const SESSION_USER_KEY = 'tpf_demo_user_v1';
 
 export function verifyAdminPassword(password: string): boolean {
   return password === ADMIN_PASSWORD;
@@ -111,6 +112,25 @@ interface PersistedLocalState {
   auditLogs: AuditLog[];
 }
 
+interface PersistedSession {
+  currentUser: UserProfile | null;
+  authType: 'firebase' | 'demo' | null;
+  isAdminMode: boolean;
+  language: Language;
+  selectedFlockId: string;
+}
+
+function createEmptyState(): PersistedLocalState {
+  return {
+    sheds: SAMPLE_SHEDS,
+    flocks: [],
+    logs: [],
+    users: [],
+    settings: DEFAULT_SETTINGS,
+    auditLogs: [],
+  };
+}
+
 function loadLocalState(): PersistedLocalState {
   if (typeof window !== 'undefined') {
     try {
@@ -119,7 +139,7 @@ function loadLocalState(): PersistedLocalState {
         const parsed = JSON.parse(raw) as Partial<PersistedLocalState>;
         if (parsed.flocks && parsed.logs && parsed.sheds) {
           return {
-            sheds: parsed.sheds,
+            sheds: parsed.sheds.length > 0 ? parsed.sheds : SAMPLE_SHEDS,
             flocks: parsed.flocks,
             logs: parsed.logs,
             users: parsed.users ?? [],
@@ -136,18 +156,10 @@ function loadLocalState(): PersistedLocalState {
         }
       }
     } catch {
-      // fall through to sample data
+      // fall through to clean empty state
     }
   }
-  const seed = buildSampleData();
-  return {
-    sheds: seed.sheds,
-    flocks: seed.flocks,
-    logs: seed.logs,
-    users: seed.users,
-    settings: DEFAULT_SETTINGS,
-    auditLogs: seed.auditLogs,
-  };
+  return createEmptyState();
 }
 
 function saveLocalState(state: PersistedLocalState): void {
@@ -156,6 +168,59 @@ function saveLocalState(state: PersistedLocalState): void {
     window.localStorage.setItem(LOCAL_STATE_KEY, JSON.stringify(state));
   } catch {
     // ignore storage quota issues
+  }
+}
+
+function loadSession(): PersistedSession {
+  if (typeof window !== 'undefined') {
+    try {
+      const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<PersistedSession>;
+        return {
+          currentUser: parsed.currentUser ?? null,
+          authType: parsed.authType ?? (parsed.currentUser ? 'demo' : null),
+          isAdminMode: Boolean(parsed.isAdminMode),
+          language: parsed.language === 'ur' ? 'ur' : 'en',
+          selectedFlockId: parsed.selectedFlockId ?? '',
+        };
+      }
+      const fallbackLang = window.localStorage.getItem(LANG_STORAGE_KEY);
+      return {
+        currentUser: null,
+        authType: null,
+        isAdminMode: false,
+        language: fallbackLang === 'ur' ? 'ur' : 'en',
+        selectedFlockId: '',
+      };
+    } catch {
+      // ignore malformed session
+    }
+  }
+  return {
+    currentUser: null,
+    authType: null,
+    isAdminMode: false,
+    language: 'en',
+    selectedFlockId: '',
+  };
+}
+
+function saveSession(session: PersistedSession): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+  } catch {
+    // ignore storage quota issues
+  }
+}
+
+function clearSessionStorage(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(SESSION_STORAGE_KEY);
+  } catch {
+    // ignore
   }
 }
 
@@ -175,6 +240,7 @@ export interface CreateFlockInput {
 export interface FarmStoreContextValue {
   // Auth & session
   currentUser: UserProfile | null;
+  authLoading: boolean;
   googleAccessToken: string | null;
   setGoogleAccessToken: (token: string | null) => void;
   isAdminMode: boolean;
@@ -231,6 +297,7 @@ const FarmStoreContext = createContext<FarmStoreContextValue | null>(null);
 
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const initial = useMemo(() => loadLocalState(), []);
+  const initialSession = useMemo(() => loadSession(), []);
 
   const [sheds, setSheds] = useState<Shed[]>(initial.sheds);
   const [flocks, setFlocks] = useState<Flock[]>(initial.flocks);
@@ -239,29 +306,34 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [settings, setSettings] = useState<FarmSettings>(initial.settings);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>(initial.auditLogs);
 
-  const [selectedFlockId, setSelectedFlockId] = useState<string>(
-    () => initial.flocks.find((f) => f.status === 'active')?.id ?? initial.flocks[0]?.id ?? ''
-  );
-
-  const [language, setLanguageState] = useState<Language>(() => {
-    if (typeof window === 'undefined') return 'en';
-    const stored = window.localStorage.getItem(LANG_STORAGE_KEY);
-    return stored === 'ur' ? 'ur' : 'en';
-  });
-
-  const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => {
-    if (typeof window === 'undefined') return null;
-    try {
-      const raw = window.localStorage.getItem(SESSION_USER_KEY);
-      return raw ? (JSON.parse(raw) as UserProfile) : null;
-    } catch {
-      return null;
+  const [selectedFlockId, setSelectedFlockId] = useState<string>(() => {
+    if (
+      initialSession.selectedFlockId &&
+      initial.flocks.some((f) => f.id === initialSession.selectedFlockId)
+    ) {
+      return initialSession.selectedFlockId;
     }
+    return initial.flocks.find((f) => f.status === 'active')?.id ?? initial.flocks[0]?.id ?? '';
   });
+
+  const [language, setLanguageState] = useState<Language>(() => initialSession.language);
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(
+    () => initialSession.currentUser
+  );
+  const [authType, setAuthType] = useState<'firebase' | 'demo' | null>(
+    () => initialSession.authType
+  );
+  const authTypeRef = useRef<'firebase' | 'demo' | null>(initialSession.authType);
+  useEffect(() => {
+    authTypeRef.current = authType;
+  }, [authType]);
 
   const [googleAccessToken, setGoogleAccessToken] = useState<string | null>(null);
-  const [isAdminMode, setIsAdminMode] = useState<boolean>(false);
+  const [isAdminMode, setIsAdminMode] = useState<boolean>(() => initialSession.isAdminMode);
   const [isFirebaseLive, setIsFirebaseLive] = useState<boolean>(() => isFirebaseConfigured());
+  const [authLoading, setAuthLoading] = useState<boolean>(
+    () => isFirebaseConfigured() && initialSession.currentUser === null
+  );
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -296,23 +368,50 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     saveLocalState({ sheds, flocks, logs, users, settings, auditLogs });
   }, [sheds, flocks, logs, users, settings, auditLogs]);
 
+  // Persist session state across page reloads
+  useEffect(() => {
+    if (currentUser || isAdminMode || selectedFlockId || language === 'ur') {
+      saveSession({
+        currentUser,
+        authType,
+        isAdminMode,
+        language,
+        selectedFlockId,
+      });
+    }
+  }, [currentUser, authType, isAdminMode, language, selectedFlockId]);
+
+  // Auto-select an active flock when flocks list changes and current selection is empty/missing
+  useEffect(() => {
+    if (flocks.length === 0) {
+      if (selectedFlockId !== '') setSelectedFlockId('');
+      return;
+    }
+    if (!selectedFlockId || !flocks.some((f) => f.id === selectedFlockId)) {
+      setSelectedFlockId(flocks.find((f) => f.status === 'active')?.id ?? flocks[0].id);
+    }
+  }, [flocks, selectedFlockId]);
+
   // Keep currentUser synced with users list (e.g. when permitted changes)
   useEffect(() => {
     if (!currentUser) return;
     const latest = users.find((u) => u.uid === currentUser.uid);
     if (latest && latest.permitted !== currentUser.permitted) {
       setCurrentUser(latest);
-      if (typeof window !== 'undefined') {
-        window.localStorage.setItem(SESSION_USER_KEY, JSON.stringify(latest));
-      }
     }
   }, [users, currentUser]);
 
   // Subscribe to Firebase Auth & Firestore when configured (only attach Firestore listeners after sign-in)
   useEffect(() => {
-    if (!isFirebaseLive) return;
+    if (!isFirebaseLive) {
+      setAuthLoading(false);
+      return;
+    }
     const services = getFirebaseServices();
-    if (!services) return;
+    if (!services) {
+      setAuthLoading(false);
+      return;
+    }
 
     let unsubData: Array<() => void> = [];
     const clearDataSubs = () => {
@@ -322,8 +421,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     const unsubAuth = onAuthStateChanged(services.auth, async (fbUser) => {
       clearDataSubs();
+      setAuthLoading(false);
       if (!fbUser) {
-        setCurrentUser(null);
+        // Never wipe a local demo session when Firebase Auth reports null
+        if (authTypeRef.current === 'firebase') {
+          setCurrentUser(null);
+          setAuthType(null);
+        }
         return;
       }
       const now = new Date().toISOString();
@@ -337,6 +441,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         createdAt: now,
         lastSeenAt: now,
       };
+      setAuthType('firebase');
       setCurrentUser(profile);
       try {
         await setDoc(doc(services.db, 'users', fbUser.uid), { ...profile, lastSeenAt: now }, { merge: true });
@@ -474,6 +579,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       createdAt: now,
       lastSeenAt: now,
     };
+    setAuthType('firebase');
     setCurrentUser(profile);
     if (!existing) {
       setUsers((prev) => [...prev, profile]);
@@ -513,14 +619,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           createdAt: now,
           lastSeenAt: now,
         };
-        if (!existingNew) {
-          setUsers((prev) => [...prev, profile]);
-        }
       }
+      setUsers((prev) => (prev.some((u) => u.uid === profile.uid) ? prev : [...prev, profile]));
+      setAuthType('demo');
       setCurrentUser(profile);
-      if (typeof window !== 'undefined') {
-        window.localStorage.setItem(SESSION_USER_KEY, JSON.stringify(profile));
-      }
     },
     [users]
   );
@@ -529,12 +631,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (isFirebaseLive) {
       await signOutFirebase();
     }
+    clearSessionStorage();
+    setAuthType(null);
     setCurrentUser(null);
     setGoogleAccessToken(null);
     setIsAdminMode(false);
-    if (typeof window !== 'undefined') {
-      window.localStorage.removeItem(SESSION_USER_KEY);
-    }
   }, [isFirebaseLive]);
 
   const unlockAdminMode = useCallback((password: string): boolean => {
@@ -983,18 +1084,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   const resetDemoData = useCallback(() => {
-    const seed = buildSampleData();
-    setSheds(seed.sheds);
-    setFlocks(seed.flocks);
-    setLogs(seed.logs);
-    setUsers(seed.users);
-    setSettings(DEFAULT_SETTINGS);
-    setAuditLogs(seed.auditLogs);
-    setSelectedFlockId(seed.flocks[0]?.id ?? '');
+    const empty = createEmptyState();
+    setSheds(empty.sheds);
+    setFlocks(empty.flocks);
+    setLogs(empty.logs);
+    setUsers(empty.users);
+    setSettings(empty.settings);
+    setAuditLogs(empty.auditLogs);
+    setSelectedFlockId('');
   }, []);
 
   const value: FarmStoreContextValue = {
     currentUser,
+    authLoading,
     googleAccessToken,
     setGoogleAccessToken,
     isAdminMode,

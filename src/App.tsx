@@ -38,10 +38,14 @@ const FarmAppShell: React.FC = () => {
           <DailyLogView
             initialDate={jumpDate}
             onClearInitialDate={() => setJumpDate(null)}
+            onGoToAdmin={() => setActiveTab('admin')}
           />
         )}
         {activeTab === 'register' && (
-          <RegisterView onSelectDateForLog={handleJumpToDate} />
+          <RegisterView
+            onSelectDateForLog={handleJumpToDate}
+            onGoToAdmin={() => setActiveTab('admin')}
+          />
         )}
         {activeTab === 'dashboard' && <DashboardView />}
         {activeTab === 'compare' && <CompareView />}

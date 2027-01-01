@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { DailyLog, UserProfile } from '../../types';
 import { addDaysIso, buildAgeComparisonDataset } from '../calculations';
+import { buildSampleData, DEFAULT_SETTINGS } from '../sampleData';
 import {
   ADMIN_PASSWORD,
   applyUserPermit,
@@ -12,9 +13,53 @@ import {
   verifyAdminPassword,
 } from '../store';
 
-describe('SRS Section 19 — First-Entry Queue, Permanent Permit & Admin Password', () => {
+describe('SRS Section 19 — Clean Start, Session Persistence, Queue, Permit, Admin Password & Delete', () => {
   beforeEach(() => {
     window.localStorage.clear();
+  });
+
+  it('Clean Start & Session Persistence Test: starts with zero filler data, persists session + Admin Mode across remount, clears on signOut', async () => {
+    const wrapper: React.FC<{ children: React.ReactNode }> = ({ children }) =>
+      React.createElement(StoreProvider, null, children);
+
+    const firstMount = renderHook(() => useFarmStore(), { wrapper });
+
+    // 1. Starts completely clean with zero filler data (keeps Shed 1 & Shed 2)
+    expect(firstMount.result.current.sheds).toHaveLength(2);
+    expect(firstMount.result.current.flocks).toHaveLength(0);
+    expect(firstMount.result.current.logs).toHaveLength(0);
+    expect(firstMount.result.current.users).toHaveLength(0);
+    expect(firstMount.result.current.auditLogs).toHaveLength(0);
+    expect(firstMount.result.current.currentUser).toBeNull();
+    expect(firstMount.result.current.isAdminMode).toBe(false);
+
+    // 2. Sign in & unlock Admin Mode
+    act(() => {
+      firstMount.result.current.signInDemoUser('supervisor');
+    });
+    act(() => {
+      expect(firstMount.result.current.unlockAdminMode('muhammad1numan1ahsan')).toBe(true);
+    });
+    expect(firstMount.result.current.currentUser?.uid).toBe('user-ashraf');
+    expect(firstMount.result.current.isAdminMode).toBe(true);
+
+    // 3. Unmount & remount (simulates full page reload) -> stays signed in & Admin Mode ON
+    firstMount.unmount();
+    const secondMount = renderHook(() => useFarmStore(), { wrapper });
+    expect(secondMount.result.current.currentUser?.uid).toBe('user-ashraf');
+    expect(secondMount.result.current.isAdminMode).toBe(true);
+
+    // 4. Sign out & remount -> stays signed out
+    await act(async () => {
+      await secondMount.result.current.signOut();
+    });
+    expect(secondMount.result.current.currentUser).toBeNull();
+    expect(secondMount.result.current.isAdminMode).toBe(false);
+
+    secondMount.unmount();
+    const thirdMount = renderHook(() => useFarmStore(), { wrapper });
+    expect(thirdMount.result.current.currentUser).toBeNull();
+    expect(thirdMount.result.current.isAdminMode).toBe(false);
   });
 
   it('Admin Password Test: rejects wrong passwords and accepts muhammad1numan1ahsan', () => {
@@ -49,7 +94,6 @@ describe('SRS Section 19 — First-Entry Queue, Permanent Permit & Admin Passwor
       lastSeenAt: '2026-03-10T08:00:00.000Z',
     };
 
-    // First log is queued
     expect(determineInitialEntryStatus(newUser)).toBe('queued');
 
     const queuedLog: DailyLog = {
@@ -73,7 +117,6 @@ describe('SRS Section 19 — First-Entry Queue, Permanent Permit & Admin Passwor
       updatedAt: '2026-03-10T18:00:00.000Z',
     };
 
-    // Admin permits user once
     const result = applyUserPermit(
       [adminUser, newUser],
       [queuedLog],
@@ -92,15 +135,31 @@ describe('SRS Section 19 — First-Entry Queue, Permanent Permit & Admin Passwor
     expect(updatedLog.entryStatus).toBe('approved');
     expect(updatedLog.approvedByUid).toBe(adminUser.uid);
 
-    // Subsequent logs save directly as approved
     expect(determineInitialEntryStatus(updatedUser)).toBe('approved');
   });
 
-  it('StoreProvider integration: first entry queues, Admin unlocks with password, permits user once, subsequent logs save directly as approved', async () => {
+  it('StoreProvider integration: create flock from scratch, first entry queues, Admin unlocks with password, permits user once, subsequent logs save directly as approved', async () => {
     const wrapper: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       React.createElement(StoreProvider, null, children);
 
     const { result } = renderHook(() => useFarmStore(), { wrapper });
+
+    // Create a first flock from scratch
+    let createdFlockId = '';
+    const placementDate = '2027-01-01';
+    await act(async () => {
+      const res = await result.current.createFlock({
+        flockNumber: 'FLK-2027-01',
+        shedId: 'shed-1',
+        placementDate,
+        initialBirdCount: 10000,
+        breed: 'Ross 308',
+        docSupplier: 'Sadiq Poultry Breeders',
+        supervisorName: 'Ashraf',
+      });
+      expect(res.ok).toBe(true);
+      createdFlockId = res.flock!.id;
+    });
 
     // Sign in as new unpermitted employee
     act(() => {
@@ -108,14 +167,13 @@ describe('SRS Section 19 — First-Entry Queue, Permanent Permit & Admin Passwor
     });
     expect(result.current.currentUser?.permitted).toBe(false);
     const newUid = result.current.currentUser!.uid;
-    const activeFlock = result.current.flocks.find((f) => f.status === 'active')!;
 
     // Submit first log -> must be queued
-    const firstDate = addDaysIso(activeFlock.placementDate, 8);
+    const firstDate = placementDate;
     let firstRes: Awaited<ReturnType<typeof result.current.submitDailyLog>>;
     await act(async () => {
       firstRes = await result.current.submitDailyLog({
-        flockId: activeFlock.id,
+        flockId: createdFlockId,
         date: firstDate,
         dayFeedBags: 3,
         nightFeedBags: 4,
@@ -148,17 +206,17 @@ describe('SRS Section 19 — First-Entry Queue, Permanent Permit & Admin Passwor
 
     expect(result.current.pendingQueueCount).toBe(0);
     const approvedFirst = result.current.logs.find(
-      (l) => l.id === `${activeFlock.id}_${firstDate}`
+      (l) => l.id === `${createdFlockId}_${firstDate}`
     );
     expect(approvedFirst?.entryStatus).toBe('approved');
     expect(result.current.currentUser?.permitted).toBe(true);
 
     // Subsequent log by the same user saves directly as approved (no longer queued)
-    const secondDate = addDaysIso(activeFlock.placementDate, 9);
+    const secondDate = addDaysIso(placementDate, 1);
     let secondRes: Awaited<ReturnType<typeof result.current.submitDailyLog>>;
     await act(async () => {
       secondRes = await result.current.submitDailyLog({
-        flockId: activeFlock.id,
+        flockId: createdFlockId,
         date: secondDate,
         dayFeedBags: 4,
         nightFeedBags: 4,
@@ -175,6 +233,20 @@ describe('SRS Section 19 — First-Entry Queue, Permanent Permit & Admin Passwor
   });
 
   it('Admin Log Delete recalculates subsequent days, FlockSummary, missingDates, age comparison, and appends LOG_DELETED audit', async () => {
+    // Seed tpf_state_v2 with SRS sample data for deterministic 8-day deletion math check
+    const seed = buildSampleData();
+    window.localStorage.setItem(
+      'tpf_state_v2',
+      JSON.stringify({
+        sheds: seed.sheds,
+        flocks: seed.flocks,
+        logs: seed.logs,
+        users: seed.users,
+        settings: DEFAULT_SETTINGS,
+        auditLogs: seed.auditLogs,
+      })
+    );
+
     const wrapper: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       React.createElement(StoreProvider, null, children);
 
@@ -245,8 +317,8 @@ describe('SRS Section 19 — First-Entry Queue, Permanent Permit & Admin Passwor
     expect(day2Point?.flocks[activeFlock.id]).toBeUndefined();
     const day8Point = cmpPoints.find((p) => p.day === 8)!;
     expect(day8Point.flocks[activeFlock.id].cumFeedBags).toBe(64);
-    expect(day8Point.flocks[activeFlock.id].feedPerBirdKg).toBe(0.32); // 3200 / 10000
-    expect(day8Point.flocks[activeFlock.id].cumMortalityPct).toBe(0.59); // 59 / 10000 * 100
+    expect(day8Point.flocks[activeFlock.id].feedPerBirdKg).toBe(0.32);
+    expect(day8Point.flocks[activeFlock.id].cumMortalityPct).toBe(0.59);
 
     // 4. Audit Trail contains LOG_DELETED with snapshot and reason
     const auditEntry = result.current.auditLogs.find(

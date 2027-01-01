@@ -20,11 +20,13 @@ import type { ComputedDailyLog, HealthTag } from '../types';
 interface DailyLogViewProps {
   initialDate?: string | null;
   onClearInitialDate?: () => void;
+  onGoToAdmin?: () => void;
 }
 
 export const DailyLogView: React.FC<DailyLogViewProps> = ({
   initialDate,
   onClearInitialDate,
+  onGoToAdmin,
 }) => {
   const {
     currentUser,
@@ -222,8 +224,51 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
 
   if (!selectedFlock) {
     return (
-      <div className="ledger-panel">
-        <div className="ledger-panel-body">No flocks available. Create a flock in Admin.</div>
+      <div className="ledger-panel" style={{ maxWidth: 540, margin: '28px auto' }}>
+        <div
+          className="ledger-panel-body"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            textAlign: 'center',
+            padding: '36px 24px',
+            gap: 12,
+          }}
+        >
+          <span
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: '50%',
+              backgroundColor: 'var(--brand-tonal)',
+              color: 'var(--brand)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Calendar size={22} />
+          </span>
+          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>
+            {language === 'ur' ? 'ابھی تک کوئی فلاک موجود نہیں' : 'No flocks created yet'}
+          </h2>
+          <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-secondary)', maxWidth: 380 }}>
+            {language === 'ur'
+              ? 'روزانہ فیڈ اور اموات کا اندراج شروع کرنے کے لیے ایڈمن موڈ کھولیں اور اپنا پہلا فلاک بنائیں۔'
+              : 'Unlock Admin Mode to create your first flock and start logging daily feed and mortality.'}
+          </p>
+          {onGoToAdmin && (
+            <button
+              type="button"
+              className="btn btn-primary btn-pill"
+              onClick={onGoToAdmin}
+              style={{ marginTop: 6 }}
+            >
+              <span>{language === 'ur' ? 'ایڈمن ٹیب کھولیں' : 'Go to Admin'}</span>
+            </button>
+          )}
+        </div>
       </div>
     );
   }

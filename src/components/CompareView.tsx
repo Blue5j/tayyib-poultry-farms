@@ -9,6 +9,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { GitCompare } from 'lucide-react';
 import { buildAgeComparisonDataset } from '../lib/calculations';
 import { useFarmStore } from '../lib/store';
 import type { ComparisonPoint, Flock, FlockSummary } from '../types';
@@ -237,6 +238,53 @@ export const CompareView: React.FC = () => {
   ];
 
   const activeMetricMeta = metricOptions.find((m) => m.id === metric) ?? metricOptions[0];
+
+  if (flocks.length === 0) {
+    return (
+      <section
+        style={{
+          ...cardStyle,
+          padding: '44px 24px',
+          textAlign: 'center',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: 12,
+        }}
+      >
+        <div
+          style={{
+            width: 48,
+            height: 48,
+            borderRadius: 12,
+            backgroundColor: '#E6F4EF',
+            color: '#0D6E52',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <GitCompare size={24} strokeWidth={1.8} />
+        </div>
+        <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600, color: '#202124' }}>
+          {language === 'ur' ? 'موازنے کے لیے ابھی کوئی فلاک موجود نہیں' : 'No flocks to compare yet'}
+        </h2>
+        <p
+          style={{
+            margin: 0,
+            maxWidth: 480,
+            fontSize: 14,
+            lineHeight: language === 'ur' ? 1.8 : 1.6,
+            color: '#5F6368',
+          }}
+        >
+          {language === 'ur'
+            ? 'اپنا پہلا فلاک بنانے کے لیے ایڈمن موڈ کھولیں اور ایڈمن ٹیب میں جائیں۔ مختلف شیڈز کے فلاکس شامل ہونے پر آپ ان کی کارکردگی کا عمر (دن 1، دن 2...) کے لحاظ سے موازنہ کر سکیں گے۔'
+            : 'Unlock Admin Mode and open the Admin tab to create your first flock. As you add batches across sheds, you can compare their feed and mortality performance side-by-side by flock age (Day 1, Day 2, ...).'}
+        </p>
+      </section>
+    );
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>

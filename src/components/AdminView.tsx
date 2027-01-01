@@ -585,18 +585,28 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
               </tr>
             </thead>
             <tbody>
-              {permittedUsers.map((u) => (
-                <tr key={u.uid}>
-                  <td style={{ fontWeight: 700 }}>{u.displayName}</td>
-                  <td className="mono">{u.email}</td>
-                  <td>
-                    <span className="badge badge-feed">
-                      {u.isAdmin ? 'Admin / Permitted' : 'Permitted'}
-                    </span>
+              {permittedUsers.length === 0 ? (
+                <tr>
+                  <td colSpan={4} style={{ textAlign: 'center', padding: 20, color: 'var(--ink-muted)' }}>
+                    {language === 'ur'
+                      ? 'ابھی تک کوئی مجاز ملازم موجود نہیں۔'
+                      : 'No authorized employees yet.'}
                   </td>
-                  <td>{u.permittedBy ?? 'System'}</td>
                 </tr>
-              ))}
+              ) : (
+                permittedUsers.map((u) => (
+                  <tr key={u.uid}>
+                    <td style={{ fontWeight: 700 }}>{u.displayName}</td>
+                    <td className="mono">{u.email}</td>
+                    <td>
+                      <span className="badge badge-feed">
+                        {u.isAdmin ? 'Admin / Permitted' : 'Permitted'}
+                      </span>
+                    </td>
+                    <td>{u.permittedBy ?? 'System'}</td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -637,51 +647,61 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
               </tr>
             </thead>
             <tbody>
-              {flocks.map((f) => (
-                <tr key={f.id}>
-                  <td className="mono" style={{ fontWeight: 700 }}>
-                    {f.flockNumber}
-                  </td>
-                  <td>{f.shedName}</td>
-                  <td className="mono">{f.placementDate}</td>
-                  <td className="num-cell">{f.initialBirdCount.toLocaleString()}</td>
-                  <td>
-                    {f.breed} · {f.docSupplier}
-                  </td>
-                  <td>
-                    <span className={`badge ${f.status === 'active' ? 'badge-feed' : 'badge-neutral'}`}>
-                      {f.status === 'active' ? t('statusActive') : `${t('statusClosed')} (${f.closureDate ?? ''})`}
-                    </span>
-                  </td>
-                  <td>
-                    {f.status === 'active' ? (
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={() => {
-                          setLifecycleDate(getTodayIso());
-                          setLifecycleReason('');
-                          setLifecycleTarget({ mode: 'close', flock: f });
-                        }}
-                      >
-                        {t('closeFlockBtn')}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-warn"
-                        onClick={() => {
-                          setLifecycleReason('');
-                          setLifecycleTarget({ mode: 'reopen', flock: f });
-                        }}
-                      >
-                        <RotateCcw size={13} />
-                        <span>{t('reopenFlockBtn')}</span>
-                      </button>
-                    )}
+              {flocks.length === 0 ? (
+                <tr>
+                  <td colSpan={7} style={{ textAlign: 'center', padding: 24, color: 'var(--ink-muted)' }}>
+                    {language === 'ur'
+                      ? 'ابھی تک کوئی فلاک نہیں بنایا گیا۔ نیا فلاک شروع کرنے کے لیے اوپر "+ نیا فلاک" پر کلک کریں۔'
+                      : 'No flocks created yet. Click "+ New Flock" above to start your first batch.'}
                   </td>
                 </tr>
-              ))}
+              ) : (
+                flocks.map((f) => (
+                  <tr key={f.id}>
+                    <td className="mono" style={{ fontWeight: 700 }}>
+                      {f.flockNumber}
+                    </td>
+                    <td>{f.shedName}</td>
+                    <td className="mono">{f.placementDate}</td>
+                    <td className="num-cell">{f.initialBirdCount.toLocaleString()}</td>
+                    <td>
+                      {f.breed} · {f.docSupplier}
+                    </td>
+                    <td>
+                      <span className={`badge ${f.status === 'active' ? 'badge-feed' : 'badge-neutral'}`}>
+                        {f.status === 'active' ? t('statusActive') : `${t('statusClosed')} (${f.closureDate ?? ''})`}
+                      </span>
+                    </td>
+                    <td>
+                      {f.status === 'active' ? (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => {
+                            setLifecycleDate(getTodayIso());
+                            setLifecycleReason('');
+                            setLifecycleTarget({ mode: 'close', flock: f });
+                          }}
+                        >
+                          {t('closeFlockBtn')}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-warn"
+                          onClick={() => {
+                            setLifecycleReason('');
+                            setLifecycleTarget({ mode: 'reopen', flock: f });
+                          }}
+                        >
+                          <RotateCcw size={13} />
+                          <span>{t('reopenFlockBtn')}</span>
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -932,18 +952,28 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
               </tr>
             </thead>
             <tbody>
-              {auditLogs.slice(0, 40).map((a) => (
-                <tr key={a.id}>
-                  <td className="mono" style={{ whiteSpace: 'nowrap', fontSize: 12 }}>
-                    {a.timestamp.replace('T', ' ').slice(0, 19)}
+              {auditLogs.length === 0 ? (
+                <tr>
+                  <td colSpan={4} style={{ textAlign: 'center', padding: 20, color: 'var(--ink-muted)' }}>
+                    {language === 'ur'
+                      ? 'ابھی تک کوئی آڈٹ ریکارڈ موجود نہیں۔'
+                      : 'No audit events recorded yet.'}
                   </td>
-                  <td>
-                    <span className="badge badge-neutral mono">{a.action}</span>
-                  </td>
-                  <td style={{ whiteSpace: 'nowrap' }}>{a.actorName}</td>
-                  <td style={{ fontSize: 13 }}>{a.summary}</td>
                 </tr>
-              ))}
+              ) : (
+                auditLogs.slice(0, 40).map((a) => (
+                  <tr key={a.id}>
+                    <td className="mono" style={{ whiteSpace: 'nowrap', fontSize: 12 }}>
+                      {a.timestamp.replace('T', ' ').slice(0, 19)}
+                    </td>
+                    <td>
+                      <span className="badge badge-neutral mono">{a.action}</span>
+                    </td>
+                    <td style={{ whiteSpace: 'nowrap' }}>{a.actorName}</td>
+                    <td style={{ fontSize: 13 }}>{a.summary}</td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

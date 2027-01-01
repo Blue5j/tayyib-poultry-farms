@@ -1,7 +1,9 @@
 import { initializeApp, getApps, type FirebaseApp } from 'firebase/app';
 import {
+  browserLocalPersistence,
   getAuth,
   GoogleAuthProvider,
+  setPersistence,
   signInWithPopup,
   signOut as fbSignOut,
   type Auth,
@@ -102,6 +104,9 @@ export function getFirebaseServices(): { app: FirebaseApp; auth: Auth; db: Fires
   const existing = getApps();
   const app = existing.length > 0 ? existing[0] : initializeApp(config);
   const auth = getAuth(app);
+  setPersistence(auth, browserLocalPersistence).catch(() => {
+    // Best-effort local persistence (may be unsupported in restricted environments)
+  });
 
   let db: Firestore;
   try {
