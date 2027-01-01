@@ -6,11 +6,13 @@ import {
   computeFlockAgeDay,
   computeFlockLogs,
   computeFlockSummary,
+  computeLoggingStreak,
+  detectLogAnomalies,
   detectMissingDates,
   validateDailyLogInput,
 } from '../calculations';
 import { buildSampleData, DEFAULT_SETTINGS } from '../sampleData';
-import { buildSingleLogExportData } from '../exports';
+import { buildManagementWhatsAppDigest, buildSingleLogExportData } from '../exports';
 
 function makeFlock(overrides: Partial<Flock> = {}): Flock {
   return {
@@ -322,5 +324,129 @@ describe('SRS Section 19 — Feed & Register Calculations', () => {
     expect(row).toContain(day2.cumulativeFeedKg); // 350
     expect(row).toContain(day2.dailyMortality24h); // 12
     expect(row).toContain(day2.cumulativeMortality); // 26
+  });
+
+  it('Streak Engine Test: daily growth (1->2->3), full-week 7+ day reset (isReset: true), and escalating tiers (1, 3, 7, 14, 30+)', () => {
+    const today = '2027-01-31';
+
+    // Empty logs -> streak 0, not reset
+    const empty = computeLoggingStreak([], today);
+    expect(empty.currentStreak).toBe(0);
+    expect(empty.isReset).toBe(false);
+    expect(empty.tier).toBe(0);
+
+    // 1 -> 2 -> 3 consecutive days
+    const log1 = [makeLog({ flockId: 'f1', date: '2027-01-31' })];
+    expect(computeLoggingStreak(log1, today).currentStreak).toBe(1);
+    expect(computeLoggingStreak(log1, today).tier).toBe(1);
+
+    const log2 = [
+      makeLog({ flockId: 'f1', date: '2027-01-30' }),
+      makeLog({ flockId: 'f1', date: '2027-01-31' }),
+    ];
+    expect(computeLoggingStreak(log2, today).currentStreak).toBe(2);
+    expect(computeLoggingStreak(log2, today).tier).toBe(1);
+
+    const log3 = [
+      makeLog({ flockId: 'f1', date: '2027-01-29' }),
+      ...log2,
+    ];
+    const s3 = computeLoggingStreak(log3, today);
+    expect(s3.currentStreak).toBe(3);
+    expect(s3.isReset).toBe(false);
+    expect(s3.tier).toBe(2); // 3-6d
+    expect(s3.daysUntilReset).toBe(7);
+
+    // Full-week (7+ days) gap -> resets to 0 with isReset: true
+    const staleLogs = [
+      makeLog({ flockId: 'f1', date: '2027-01-22' }),
+      makeLog({ flockId: 'f1', date: '2027-01-23' }),
+      makeLog({ flockId: 'f1', date: '2027-01-24' }), // 7 days before 2027-01-31
+    ];
+    const resetInfo = computeLoggingStreak(staleLogs, today);
+    expect(resetInfo.currentStreak).toBe(0);
+    expect(resetInfo.isReset).toBe(true);
+    expect(resetInfo.bestStreak).toBe(3);
+    expect(resetInfo.tier).toBe(0);
+
+    // Escalating tiers: 7 -> tier 3, 14 -> tier 4, 30 -> tier 5
+    const makeConsecutive = (n: number) =>
+      Array.from({ length: n }, (_, i) =>
+        makeLog({ flockId: 'f1', date: addDaysIso(today, -(n - 1 - i)) })
+      );
+    expect(computeLoggingStreak(makeConsecutive(7), today).tier).toBe(3);
+    expect(computeLoggingStreak(makeConsecutive(14), today).tier).toBe(4);
+    expect(computeLoggingStreak(makeConsecutive(30), today).tier).toBe(5);
+  });
+
+  it('Typo / Anomaly Guard Test: catches 3x+ feed or mortality spikes and allows normal entries', () => {
+    const flock = makeFlock({ id: 'flk-anom', placementDate: '2026-03-01', initialBirdCount: 10000 });
+    const history: DailyLog[] = [
+      makeLog({ flockId: flock.id, date: '2026-03-01', dayFeedBags: 5, nightFeedBags: 5, dayMortality: 4, nightMortality: 4 }), // 10 bags, 8 mort
+      makeLog({ flockId: flock.id, date: '2026-03-02', dayFeedBags: 6, nightFeedBags: 6, dayMortality: 5, nightMortality: 5 }), // 12 bags, 10 mort
+      makeLog({ flockId: flock.id, date: '2026-03-03', dayFeedBags: 6, nightFeedBags: 5, dayMortality: 4, nightMortality: 5 }), // 11 bags, 9 mort
+    ];
+
+    // Normal entry (12 bags, 10 mort) -> zero warnings
+    const normalWarnings = detectLogAnomalies(
+      {
+        flockId: flock.id,
+        date: '2026-03-04',
+        dayFeedBags: 6,
+        nightFeedBags: 6,
+        dayMortality: 5,
+        nightMortality: 5,
+        remarks: '',
+        healthTags: ['normal'],
+      },
+      flock,
+      history
+    );
+    expect(normalWarnings).toHaveLength(0);
+
+    // 3x+ typo spike (100 bags vs avg 11 bags, 50 mort vs avg 9 mort) -> flags both
+    const spikeWarnings = detectLogAnomalies(
+      {
+        flockId: flock.id,
+        date: '2026-03-04',
+        dayFeedBags: 50,
+        nightFeedBags: 50,
+        dayMortality: 30,
+        nightMortality: 20,
+        remarks: '',
+        healthTags: ['normal'],
+      },
+      flock,
+      history
+    );
+    expect(spikeWarnings.some((w) => w.field === 'feed' && w.multiplier >= 3)).toBe(true);
+    expect(spikeWarnings.some((w) => w.field === 'mortality' && w.multiplier >= 3)).toBe(true);
+  });
+
+  it('Management WhatsApp Digest Test: formats active flocks cleanly in EN and UR', () => {
+    const todayIso = '2026-03-20';
+    const sample = buildSampleData(todayIso);
+
+    const enDigest = buildManagementWhatsAppDigest(
+      sample.flocks,
+      sample.logs,
+      sample.sheds,
+      DEFAULT_SETTINGS,
+      'en'
+    );
+    expect(enDigest).toContain('Tayyib Poultry Farms');
+    expect(enDigest).toContain('FLK-2026-04');
+    expect(enDigest).toContain('68');
+    expect(enDigest).toContain('9,929');
+
+    const urDigest = buildManagementWhatsAppDigest(
+      sample.flocks,
+      sample.logs,
+      sample.sheds,
+      DEFAULT_SETTINGS,
+      'ur'
+    );
+    expect(urDigest).toContain('طیب پولٹری فارمز');
+    expect(urDigest).toContain('FLK-2026-04');
   });
 });

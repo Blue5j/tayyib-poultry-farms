@@ -14,17 +14,21 @@ import {
   Syringe,
   Thermometer,
   Wheat,
+  X,
 } from 'lucide-react';
 import {
   computeFlockAgeDay,
+  computeLoggingStreak,
+  detectLogAnomalies,
   getTodayIso,
   roundTo,
 } from '../lib/calculations';
 import { buildWhatsAppDailyText, shareToWhatsApp } from '../lib/exports';
 import { HEALTH_TAG_OPTIONS, getHealthTagLabel } from '../lib/i18n';
 import { useFarmStore } from '../lib/store';
-import type { ComputedDailyLog, HealthTag } from '../types';
+import type { AnomalyWarning, ComputedDailyLog, DailyLogInput, HealthTag, StreakInfo } from '../types';
 import { ExportBar } from './ExportBar';
+import { HenStreakOverlay } from './HenStreakOverlay';
 
 interface DailyLogViewProps {
   initialDate?: string | null;
@@ -56,6 +60,7 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
   const {
     currentUser,
     flocks,
+    logs,
     selectedFlockId,
     setSelectedFlockId,
     settings,
@@ -103,6 +108,13 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
     text: string;
     logDate: string;
   } | null>(null);
+
+  // Typo / Anomaly Guard modal state
+  const [anomalyWarnings, setAnomalyWarnings] = useState<AnomalyWarning[]>([]);
+  const [pendingSubmitInput, setPendingSubmitInput] = useState<DailyLogInput | null>(null);
+
+  // Full-screen Duolingo-style Flapping Hen Streak Celebration
+  const [celebrationStreak, setCelebrationStreak] = useState<StreakInfo | null>(null);
 
   useEffect(() => {
     if (initialDate) {
@@ -227,26 +239,14 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
     });
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedFlock) return;
-
+  const executeSave = async (input: DailyLogInput) => {
     setSaving(true);
     setErrors([]);
     setWarnings([]);
     setStatusMessage(null);
 
     try {
-      const res = await submitDailyLog({
-        flockId: selectedFlock.id,
-        date: logDate,
-        dayFeedBags: Number.isFinite(parsedDayFeed) ? parsedDayFeed : -1,
-        nightFeedBags: Number.isFinite(parsedNightFeed) ? parsedNightFeed : -1,
-        dayMortality: parsedDayMort,
-        nightMortality: parsedNightMort,
-        remarks,
-        healthTags,
-      });
+      const res = await submitDailyLog(input);
 
       if (!res.ok) {
         setErrors(res.errors ?? ['Unable to save daily log.']);
@@ -262,10 +262,44 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
           text: isQueued ? t('queuedSuccess') : t('savedSuccess'),
           logDate: res.log.date,
         });
+
+        // Compute updated streak including the newly saved log and launch Hen Celebration!
+        const nextLogs = [
+          ...logs.filter((l) => l.id !== res.log!.id),
+          res.log,
+        ];
+        const nextStreak = computeLoggingStreak(nextLogs, getTodayIso());
+        setCelebrationStreak(nextStreak);
       }
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedFlock) return;
+
+    const input: DailyLogInput = {
+      flockId: selectedFlock.id,
+      date: logDate,
+      dayFeedBags: Number.isFinite(parsedDayFeed) ? parsedDayFeed : -1,
+      nightFeedBags: Number.isFinite(parsedNightFeed) ? parsedNightFeed : -1,
+      dayMortality: parsedDayMort,
+      nightMortality: parsedNightMort,
+      remarks,
+      healthTags,
+    };
+
+    // Run Typo / Anomaly Guard before saving
+    const detected = detectLogAnomalies(input, selectedFlock, logs);
+    if (detected.length > 0) {
+      setAnomalyWarnings(detected);
+      setPendingSubmitInput(input);
+      return;
+    }
+
+    await executeSave(input);
   };
 
   const handleShareWhatsApp = () => {
@@ -985,6 +1019,113 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
           </div>
         )}
       </div>
+      {/* TYPO / ANOMALY GUARD CONFIRMATION MODAL */}
+      {anomalyWarnings.length > 0 && pendingSubmitInput && (
+        <div
+          className="modal-backdrop no-print"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="anomaly-guard-title"
+        >
+          <div className="modal-box">
+            <div className="modal-head">
+              <div
+                style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 700, fontSize: 16 }}
+                id="anomaly-guard-title"
+              >
+                <span
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: '50%',
+                    backgroundColor: 'var(--amber-bg)',
+                    color: 'var(--amber)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <AlertTriangle size={17} />
+                </span>
+                <span>{t('anomalyTitle')}</span>
+              </div>
+              <button
+                type="button"
+                className="modal-close-btn"
+                onClick={() => {
+                  setAnomalyWarnings([]);
+                  setPendingSubmitInput(null);
+                }}
+                aria-label={t('cancel')}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="modal-body">
+              <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--ink-secondary)' }}>
+                {t('anomalySubtitle')}
+              </p>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 18 }}>
+                {anomalyWarnings.map((a, i) => (
+                  <div key={i} className="notice-box notice-warn" style={{ marginBottom: 0 }}>
+                    <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+                    <div>
+                      <div style={{ fontWeight: 700 }}>
+                        {a.field === 'feed' ? t('feedSection') : t('mortalitySection')}
+                      </div>
+                      <div className="mono" style={{ fontSize: 13, marginTop: 2 }}>
+                        <strong>
+                          {a.enteredValue} {a.unit}
+                        </strong>{' '}
+                        {t('anomalyVsAvg')}{' '}
+                        <strong>
+                          {a.recentAverage} {a.unit}
+                        </strong>
+                        {a.multiplier > 0 ? ` (${a.multiplier}×)` : ''}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  onClick={() => {
+                    setAnomalyWarnings([]);
+                    setPendingSubmitInput(null);
+                  }}
+                >
+                  {t('anomalyGoBack')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-tonal"
+                  onClick={async () => {
+                    const toSave = pendingSubmitInput;
+                    setAnomalyWarnings([]);
+                    setPendingSubmitInput(null);
+                    await executeSave(toSave);
+                  }}
+                >
+                  {t('anomalySaveAnyway')}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* FULL-SCREEN DUOLINGO-STYLE FLAPPING HEN CELEBRATION */}
+      {celebrationStreak && (
+        <HenStreakOverlay
+          open={Boolean(celebrationStreak)}
+          streak={celebrationStreak}
+          onClose={() => setCelebrationStreak(null)}
+        />
+      )}
     </div>
   );
 };

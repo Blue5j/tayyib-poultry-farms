@@ -1,4 +1,5 @@
 import type {
+  AnomalyWarning,
   ComparisonPoint,
   ComputedDailyLog,
   DailyLog,
@@ -6,6 +7,7 @@ import type {
   Flock,
   FlockSummary,
   LogValidationResult,
+  StreakInfo,
 } from '../types';
 
 const MS_PER_DAY = 86_400_000;
@@ -385,4 +387,208 @@ export function buildAgeComparisonDataset(
   }
 
   return Array.from(dayMap.values()).sort((a, b) => a.day - b.day);
+}
+
+/**
+ * Compute Duolingo-style logging streak across all non-rejected logs.
+ * Full-Week Reset Rule: If >= 7 days have passed since the last log, streak resets to 0 (isReset = true).
+ * Otherwise, every logged day in the active run (gaps < 7 days) grows the streak infinitely.
+ */
+export function computeLoggingStreak(
+  logs: DailyLog[],
+  todayIso: string = getTodayIso()
+): StreakInfo {
+  const uniqueDates = Array.from(
+    new Set(
+      logs
+        .filter((l) => l.entryStatus !== 'rejected' && l.date <= todayIso)
+        .map((l) => l.date)
+    )
+  ).sort((a, b) => a.localeCompare(b));
+
+  if (uniqueDates.length === 0) {
+    return {
+      currentStreak: 0,
+      bestStreak: 0,
+      lastLogDate: null,
+      daysSinceLastLog: null,
+      isReset: false,
+      tier: 0,
+      tierNameEn: 'Ready to Start',
+      tierNameUr: 'آغاز کے لیے تیار',
+      daysUntilReset: null,
+      loggedDates: [],
+    };
+  }
+
+  // Calculate best streak across all history (a gap >= 7 days breaks a run)
+  let bestStreak = 1;
+  let running = 1;
+  for (let i = 1; i < uniqueDates.length; i++) {
+    const gap = Math.floor(
+      (parseIsoDateUtc(uniqueDates[i]) - parseIsoDateUtc(uniqueDates[i - 1])) / MS_PER_DAY
+    );
+    if (gap < 7) {
+      running += 1;
+      if (running > bestStreak) bestStreak = running;
+    } else {
+      running = 1;
+    }
+  }
+
+  const lastLogDate = uniqueDates[uniqueDates.length - 1];
+  const daysSinceLastLog = Math.max(
+    0,
+    Math.floor((parseIsoDateUtc(todayIso) - parseIsoDateUtc(lastLogDate)) / MS_PER_DAY)
+  );
+
+  // Full-Week Reset Rule
+  if (daysSinceLastLog >= 7) {
+    return {
+      currentStreak: 0,
+      bestStreak,
+      lastLogDate,
+      daysSinceLastLog,
+      isReset: true,
+      tier: 0,
+      tierNameEn: 'Streak Reset',
+      tierNameUr: 'سلسلہ ٹوٹ گیا',
+      daysUntilReset: 0,
+      loggedDates: uniqueDates,
+    };
+  }
+
+  // Count active streak backwards from lastLogDate (breaking only on gap >= 7 days)
+  let currentStreak = 1;
+  for (let i = uniqueDates.length - 1; i > 0; i--) {
+    const gap = Math.floor(
+      (parseIsoDateUtc(uniqueDates[i]) - parseIsoDateUtc(uniqueDates[i - 1])) / MS_PER_DAY
+    );
+    if (gap < 7) {
+      currentStreak += 1;
+    } else {
+      break;
+    }
+  }
+
+  if (currentStreak > bestStreak) bestStreak = currentStreak;
+  const daysUntilReset = Math.max(0, 7 - daysSinceLastLog);
+
+  let tier = 1;
+  let tierNameEn = 'Fresh Hatch';
+  let tierNameUr = 'نیا آغاز';
+  if (currentStreak >= 30) {
+    tier = 5;
+    tierNameEn = 'Royal Farm Champion';
+    tierNameUr = 'شاہی فارم چیمپئن';
+  } else if (currentStreak >= 14) {
+    tier = 4;
+    tierNameEn = 'Golden Flock Master';
+    tierNameUr = 'گولڈن فلاک ماسٹر';
+  } else if (currentStreak >= 7) {
+    tier = 3;
+    tierNameEn = 'Weekly Star Logger';
+    tierNameUr = 'ہفتہ وار اسٹار لاگر';
+  } else if (currentStreak >= 3) {
+    tier = 2;
+    tierNameEn = 'Rising Streak';
+    tierNameUr = 'بڑھتا ہوا سلسلہ';
+  }
+
+  return {
+    currentStreak,
+    bestStreak,
+    lastLogDate,
+    daysSinceLastLog,
+    isReset: false,
+    tier,
+    tierNameEn,
+    tierNameUr,
+    daysUntilReset,
+    loggedDates: uniqueDates,
+  };
+}
+
+/**
+ * Detect potential typo spikes (3x+ recent average) in feed bags or mortality
+ * before saving a daily log.
+ */
+export function detectLogAnomalies(
+  input: DailyLogInput,
+  flock: Flock,
+  existingLogs: DailyLog[]
+): AnomalyWarning[] {
+  const warnings: AnomalyWarning[] = [];
+
+  const recentLogs = existingLogs
+    .filter(
+      (l) =>
+        l.flockId === flock.id &&
+        l.entryStatus !== 'rejected' &&
+        l.date !== input.date
+    )
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 7);
+
+  const recentFeedAvg =
+    recentLogs.length > 0
+      ? recentLogs.reduce((s, l) => s + (l.dayFeedBags || 0) + (l.nightFeedBags || 0), 0) /
+        recentLogs.length
+      : 0;
+
+  const recentMortAvg =
+    recentLogs.length > 0
+      ? recentLogs.reduce((s, l) => s + (l.dayMortality ?? 0) + (l.nightMortality ?? 0), 0) /
+        recentLogs.length
+      : 0;
+
+  const enteredFeed = roundTo((input.dayFeedBags || 0) + (input.nightFeedBags || 0), 3);
+  if (enteredFeed > 0) {
+    if (recentLogs.length > 0 && recentFeedAvg > 0 && enteredFeed >= recentFeedAvg * 3) {
+      warnings.push({
+        field: 'feed',
+        enteredValue: enteredFeed,
+        recentAverage: roundTo(recentFeedAvg, 2),
+        multiplier: roundTo(enteredFeed / recentFeedAvg, 1),
+        unit: 'bags',
+      });
+    } else if (recentLogs.length === 0 && enteredFeed >= 200) {
+      warnings.push({
+        field: 'feed',
+        enteredValue: enteredFeed,
+        recentAverage: 0,
+        multiplier: roundTo(enteredFeed / 50, 1),
+        unit: 'bags',
+      });
+    }
+  }
+
+  const enteredMort = (input.dayMortality ?? 0) + (input.nightMortality ?? 0);
+  if (enteredMort > 0) {
+    if (recentLogs.length > 0 && recentMortAvg >= 1 && enteredMort >= recentMortAvg * 3) {
+      warnings.push({
+        field: 'mortality',
+        enteredValue: enteredMort,
+        recentAverage: roundTo(recentMortAvg, 2),
+        multiplier: roundTo(enteredMort / recentMortAvg, 1),
+        unit: 'birds',
+      });
+    } else if (
+      (recentLogs.length === 0 || recentMortAvg < 1) &&
+      enteredMort >= Math.max(15, flock.initialBirdCount * 0.03)
+    ) {
+      warnings.push({
+        field: 'mortality',
+        enteredValue: enteredMort,
+        recentAverage: roundTo(recentMortAvg, 2),
+        multiplier:
+          recentMortAvg > 0
+            ? roundTo(enteredMort / recentMortAvg, 1)
+            : roundTo((enteredMort / Math.max(1, flock.initialBirdCount)) * 100, 1),
+        unit: 'birds',
+      });
+    }
+  }
+
+  return warnings;
 }

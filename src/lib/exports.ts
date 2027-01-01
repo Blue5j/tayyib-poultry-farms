@@ -2,11 +2,14 @@ import * as XLSX from 'xlsx';
 import type {
   ComparisonPoint,
   ComputedDailyLog,
+  DailyLog,
   FarmSettings,
   Flock,
   FlockSummary,
   Language,
+  Shed,
 } from '../types';
+import { computeFlockLogs, computeFlockSummary, getTodayIso, roundTo } from './calculations';
 import { isFirebaseConfigured, requestGoogleSheetsAccessToken } from './firebase';
 import { getHealthTagLabel } from './i18n';
 
@@ -342,6 +345,117 @@ export function buildWhatsAppComparisonText(
       `• ${s.flock.flockNumber} (${s.flock.shedName}): ${s.loggedDays}d | Feed ${s.cumulativeFeedBags} bags (${s.feedPerBirdKg.toFixed(3)} kg/bird) | Mort ${s.cumulativeMortality} (${s.cumulativeMortalityPct}%)`
   );
   return [header, ...lines].join('\n');
+}
+
+/**
+ * 1-Tap Management WhatsApp Digest summarizing all active flocks/sheds across the farm.
+ */
+export function buildManagementWhatsAppDigest(
+  flocks: Flock[],
+  logs: DailyLog[],
+  sheds: Shed[],
+  settings: FarmSettings,
+  lang: Language
+): string {
+  const today = getTodayIso();
+  const activeFlocks = flocks.filter((f) => f.status === 'active');
+
+  if (activeFlocks.length === 0) {
+    return lang === 'ur'
+      ? `*${settings.farmNameUr} (${settings.locationUr})*\nتاریخ: ${today}\nفی الحال کوئی فعال فلاک موجود نہیں۔`
+      : `*${settings.farmName} (${settings.location})*\nDate: ${today}\nNo active flocks currently running.`;
+  }
+
+  let totalPlaced = 0;
+  let totalRemaining = 0;
+  let totalLatestFeedBags = 0;
+  let totalLatestFeedKg = 0;
+  let totalCumFeedBags = 0;
+  let totalCumFeedKg = 0;
+  let totalLatestMort = 0;
+  let totalCumMort = 0;
+  let totalMissing = 0;
+
+  const flockBlocks: string[] = [];
+
+  for (const flock of activeFlocks) {
+    const shed = sheds.find((s) => s.id === flock.shedId);
+    const shedLabel = lang === 'ur' ? shed?.nameUr ?? flock.shedName : shed?.name ?? flock.shedName;
+    const summary = computeFlockSummary(flock, logs, {
+      bagWeightKg: settings.feedBagWeightKg,
+      placementIsDayOne: settings.placementIsDayOne,
+      todayIso: today,
+    });
+    const computed = computeFlockLogs(flock, logs, {
+      bagWeightKg: settings.feedBagWeightKg,
+      placementIsDayOne: settings.placementIsDayOne,
+    });
+    const latest = computed[computed.length - 1] ?? null;
+
+    totalPlaced += flock.initialBirdCount;
+    totalRemaining += summary.remainingBirds;
+    totalLatestFeedBags = roundTo(totalLatestFeedBags + (latest?.dailyFeedBags ?? 0), 2);
+    totalLatestFeedKg = roundTo(totalLatestFeedKg + (latest?.dailyFeedKg ?? 0), 1);
+    totalCumFeedBags = roundTo(totalCumFeedBags + summary.cumulativeFeedBags, 2);
+    totalCumFeedKg = roundTo(totalCumFeedKg + summary.cumulativeFeedKg, 1);
+    totalLatestMort += latest?.dailyMortality24h ?? 0;
+    totalCumMort += summary.cumulativeMortality;
+    totalMissing += summary.missingDates.length;
+
+    const survivalPct =
+      flock.initialBirdCount > 0
+        ? roundTo((summary.remainingBirds / flock.initialBirdCount) * 100, 2)
+        : 100;
+
+    if (lang === 'ur') {
+      const lines = [
+        `• *${flock.flockNumber}* (${shedLabel} — دن ${summary.currentAgeDay})`,
+        `  فیڈ (24h): ${latest ? `${latest.dailyFeedBags} بوریاں (${latest.dailyFeedKg} کلو)` : 'آج درج نہیں'} | کل: ${summary.cumulativeFeedBags} بوریاں (${summary.cumulativeFeedKg.toLocaleString()} کلو)`,
+        `  اموات (24h): ${latest?.dailyMortality24h ?? 0} | کل: ${summary.cumulativeMortality} (${summary.cumulativeMortalityPct}%) | بقا: ${survivalPct}%`,
+        `  باقی پرندے: ${summary.remainingBirds.toLocaleString()} / ${flock.initialBirdCount.toLocaleString()}${summary.missingDates.length > 0 ? ` | غائب لاگز: ${summary.missingDates.length}` : ''}`,
+      ];
+      if (latest?.remarks) {
+        lines.push(`  نوٹ: ${latest.remarks}`);
+      }
+      flockBlocks.push(lines.join('\n'));
+    } else {
+      const lines = [
+        `• *${flock.flockNumber}* (${shedLabel} — Day ${summary.currentAgeDay})`,
+        `  Feed (24h): ${latest ? `${latest.dailyFeedBags} bags (${latest.dailyFeedKg} kg)` : 'Not logged'} | Cum: ${summary.cumulativeFeedBags} bags (${summary.cumulativeFeedKg.toLocaleString()} kg)`,
+        `  Mort (24h): ${latest?.dailyMortality24h ?? 0} | Cum: ${summary.cumulativeMortality} (${summary.cumulativeMortalityPct}%) | Survival: ${survivalPct}%`,
+        `  Remaining: ${summary.remainingBirds.toLocaleString()} / ${flock.initialBirdCount.toLocaleString()}${summary.missingDates.length > 0 ? ` | Missing Logs: ${summary.missingDates.length}` : ''}`,
+      ];
+      if (latest?.remarks) {
+        lines.push(`  Note: ${latest.remarks}`);
+      }
+      flockBlocks.push(lines.join('\n'));
+    }
+  }
+
+  const overallSurvival =
+    totalPlaced > 0 ? roundTo((totalRemaining / totalPlaced) * 100, 2) : 100;
+
+  if (lang === 'ur') {
+    return [
+      `*${settings.farmNameUr} — روزانہ فارم خلاصہ*`,
+      `مقام: ${settings.locationUr} | تاریخ: ${today}`,
+      `فعال فلاکس: ${activeFlocks.length} | کل باقی پرندے: ${totalRemaining.toLocaleString()} (${overallSurvival}% بقا)`,
+      `آج کی فیڈ: ${totalLatestFeedBags} بوریاں (${totalLatestFeedKg.toLocaleString()} کلو) | مجموعی فیڈ: ${totalCumFeedBags} بوریاں (${totalCumFeedKg.toLocaleString()} کلو)`,
+      `آج کی اموات: ${totalLatestMort} | مجموعی اموات: ${totalCumMort} | غائب لاگز: ${totalMissing}`,
+      '',
+      ...flockBlocks,
+    ].join('\n');
+  }
+
+  return [
+    `*${settings.farmName} — Daily Management Digest*`,
+    `Location: ${settings.location} | Date: ${today}`,
+    `Active Flocks: ${activeFlocks.length} | Live Birds: ${totalRemaining.toLocaleString()} (${overallSurvival}% survival)`,
+    `Latest 24h Feed: ${totalLatestFeedBags} bags (${totalLatestFeedKg.toLocaleString()} kg) | Cum. Feed: ${totalCumFeedBags} bags (${totalCumFeedKg.toLocaleString()} kg)`,
+    `Latest 24h Mort: ${totalLatestMort} | Cum. Mort: ${totalCumMort} | Missing Logs: ${totalMissing}`,
+    '',
+    ...flockBlocks,
+  ].join('\n');
 }
 
 export async function shareToWhatsApp(text: string): Promise<void> {

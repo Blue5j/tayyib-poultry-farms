@@ -9,6 +9,7 @@ export const TRANSLATIONS = {
 
     // Navigation Tabs
     tabDailyLog: 'Daily Log',
+    tabCalendar: 'Calendar',
     tabRegister: 'Register',
     tabDashboard: 'Dashboard',
     tabCompare: 'Compare',
@@ -204,6 +205,33 @@ export const TRANSLATIONS = {
     confirmFirebaseEditPrompt: 'Are you sure you want to overwrite the active Firebase Web App configuration? Incorrect keys will break cloud sync and authentication.',
     confirmFirebaseClearPrompt: 'Are you sure you want to disconnect Firebase and switch this browser to local-only mode?',
     unlockFirebaseEditBtn: 'Edit Firebase Config',
+
+    // Calendar & Streak
+    calendarTitle: 'Logging Calendar',
+    calendarSubtitle: 'Track logged days, catch missing entries, and plan ahead indefinitely.',
+    calendarTodayBtn: 'Today',
+    legendLogged: 'Logged',
+    legendMissing: 'Missing',
+    legendFuture: 'Upcoming',
+    streakDaysLabel: 'Day Streak',
+    bestStreakLabel: 'Best Streak',
+    daysUntilResetLabel: 'days before reset',
+    streakResetTitle: 'Your hen missed you!',
+    streakResetBody: 'No log was recorded for a full week (7+ days), so your streak reset to 0. Log today to bring the cheer back!',
+    streakKeepGoing: 'Every daily log powers up your farm streak!',
+    streakContinueBtn: 'Continue',
+    streakLoggedBanner: 'Daily Log Saved!',
+
+    // Typo / Anomaly Guard
+    anomalyTitle: 'Unusual Entry Detected',
+    anomalySubtitle: 'This number is much higher than this flock’s recent daily average. Please double-check for a typo before saving.',
+    anomalyGoBack: 'Go Back & Edit',
+    anomalySaveAnyway: 'Save Anyway',
+    anomalyVsAvg: 'vs. recent avg',
+
+    // 1-Tap Management WhatsApp Digest
+    whatsappFarmDigest: "Today's Farm Summary",
+    digestCopied: 'Copied & Opening WhatsApp',
   },
   ur: {
     farmTitle: 'طیب پولٹری فارمز',
@@ -213,6 +241,7 @@ export const TRANSLATIONS = {
 
     // Navigation Tabs
     tabDailyLog: 'روزانہ اندراج',
+    tabCalendar: 'کیلنڈر',
     tabRegister: 'رجسٹر',
     tabDashboard: 'ڈیش بورڈ',
     tabCompare: 'موازنہ',
@@ -408,6 +437,33 @@ export const TRANSLATIONS = {
     confirmFirebaseEditPrompt: 'کیا آپ واقعی فعال فائر بیس کنفیگریشن تبدیل کرنا چاہتے ہیں؟ غلط کیز کلاؤڈ سنک اور لاگ ان کو متاثر کر سکتی ہیں۔',
     confirmFirebaseClearPrompt: 'کیا آپ واقعی فائر بیس منقطع کر کے اس براؤزر کو صرف لوکل موڈ میں تبدیل کرنا چاہتے ہیں؟',
     unlockFirebaseEditBtn: 'فائر بیس کنفیگ میں ترمیم کریں',
+
+    // Calendar & Streak
+    calendarTitle: 'لاگنگ کیلنڈر',
+    calendarSubtitle: 'درج شدہ دن دیکھیں، غائب اندراجات پکڑیں، اور آنے والے مہینوں کی منصوبہ بندی کریں۔',
+    calendarTodayBtn: 'آج',
+    legendLogged: 'درج شدہ',
+    legendMissing: 'غائب',
+    legendFuture: 'آنے والے دن',
+    streakDaysLabel: 'دن کا سلسلہ',
+    bestStreakLabel: 'بہترین ریکارڈ',
+    daysUntilResetLabel: 'دن باقی (ری سیٹ سے پہلے)',
+    streakResetTitle: 'آپ کی مرغی اداس ہو گئی!',
+    streakResetBody: 'پورا ہفتہ (7+ دن) کوئی اندراج نہیں ہوا، اس لیے سلسلہ 0 پر آ گیا۔ آج اندراج کر کے دوبارہ خوشی لوٹائیں!',
+    streakKeepGoing: 'ہر روزانہ اندراج آپ کے فارم کا سلسلہ مضبوط بناتا ہے!',
+    streakContinueBtn: 'جاری رکھیں',
+    streakLoggedBanner: 'روزانہ لاگ محفوظ ہو گیا!',
+
+    // Typo / Anomaly Guard
+    anomalyTitle: 'غیر معمولی اندراج کی تصدیق',
+    anomalySubtitle: 'یہ عدد اس فلاک کی حالیہ روزانہ اوسط سے کافی زیادہ ہے۔ محفوظ کرنے سے پہلے ٹائپو چیک کر لیں۔',
+    anomalyGoBack: 'واپس جا کر ترمیم کریں',
+    anomalySaveAnyway: 'پھر بھی محفوظ کریں',
+    anomalyVsAvg: 'بمقابلہ حالیہ اوسط',
+
+    // 1-Tap Management WhatsApp Digest
+    whatsappFarmDigest: 'آج کا فارم خلاصہ',
+    digestCopied: 'کاپی ہو گیا اور واٹس ایپ کھل رہا ہے',
   },
 } as const;
 

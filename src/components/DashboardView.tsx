@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bar,
   CartesianGrid,
@@ -15,11 +15,14 @@ import {
   AlertTriangle,
   BarChart3,
   Calendar,
+  Check,
   ChevronDown,
   ChevronUp,
   Flame,
+  MessageCircle,
   Wheat,
 } from 'lucide-react';
+import { buildManagementWhatsAppDigest, shareToWhatsApp } from '../lib/exports';
 import { getHealthTagLabel } from '../lib/i18n';
 import { useFarmStore } from '../lib/store';
 import type { ComputedDailyLog, HealthTag } from '../types';
@@ -386,6 +389,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
   const {
     sheds,
     flocks,
+    logs,
+    settings,
     language,
     t,
     selectedFlockId,
@@ -399,6 +404,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
   const [customEnd, setCustomEnd] = useState<string>('');
   const [showMissingList, setShowMissingList] = useState<boolean>(false);
   const [healthEventsOnly, setHealthEventsOnly] = useState<boolean>(false);
+  const [digestCopied, setDigestCopied] = useState<boolean>(false);
+  const digestTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (digestTimerRef.current !== null) {
+        window.clearTimeout(digestTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleFarmDigest = async () => {
+    const digest = buildManagementWhatsAppDigest(flocks, logs, sheds, settings, language);
+    await shareToWhatsApp(digest);
+    setDigestCopied(true);
+    if (digestTimerRef.current !== null) {
+      window.clearTimeout(digestTimerRef.current);
+    }
+    digestTimerRef.current = window.setTimeout(() => {
+      setDigestCopied(false);
+    }, 3500);
+  };
 
   const activeFlock = useMemo(
     () => flocks.find((f) => f.id === selectedFlockId) ?? flocks[0] ?? null,
@@ -765,7 +792,39 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onJumpToDate }) =>
             </span>
           </div>
 
-          <ExportBar mode="dashboard" flockId={activeFlock.id} compact onDark />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              id="dashboard-whatsapp-digest-btn"
+              type="button"
+              className={`tpf-dash-chip${digestCopied ? ' tpf-dash-num' : ''}`}
+              onClick={handleFarmDigest}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 7,
+                padding: '0 15px',
+                height: 36,
+                borderRadius: digestCopied ? 12 : 9999,
+                border: 'none',
+                backgroundColor: digestCopied ? '#A7F3D0' : '#10B981',
+                color: '#052E16',
+                fontSize: 12.5,
+                fontWeight: 700,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                boxShadow: '0 3px 10px rgba(16, 185, 129, 0.35)',
+              }}
+            >
+              {digestCopied ? (
+                <Check size={15} strokeWidth={2.6} />
+              ) : (
+                <MessageCircle size={15} strokeWidth={2.3} />
+              )}
+              <span>{digestCopied ? t('digestCopied') : t('whatsappFarmDigest')}</span>
+            </button>
+
+            <ExportBar mode="dashboard" flockId={activeFlock.id} compact onDark />
+          </div>
         </div>
 
         {/* Main Pulse Grid: Key Metrics on Left + Animated Survival Ring on Right */}

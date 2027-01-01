@@ -4,6 +4,7 @@ import type { TabId } from './types';
 import { AdminPasswordModal } from './components/AdminPasswordModal';
 import { AdminView } from './components/AdminView';
 import { AuthGate } from './components/AuthGate';
+import { CalendarView } from './components/CalendarView';
 import { CompareView } from './components/CompareView';
 import { DailyLogView } from './components/DailyLogView';
 import { DashboardView } from './components/DashboardView';
@@ -39,6 +40,9 @@ const FarmAppShell: React.FC = () => {
               onClearInitialDate={() => setJumpDate(null)}
               onGoToAdmin={() => setActiveTab('admin')}
             />
+          )}
+          {activeTab === 'calendar' && (
+            <CalendarView onSelectDateForLog={handleJumpToDate} />
           )}
           {activeTab === 'register' && (
             <RegisterView

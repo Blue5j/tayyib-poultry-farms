@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   BookOpen,
+  CalendarDays,
   CheckCircle2,
   ClipboardEdit,
   GitCompare,
@@ -26,6 +27,7 @@ export const AppNavigation: React.FC<NavProps> = ({ activeTab, onSelectTab }) =>
 
   const tabs: Array<{ id: TabId; label: string; icon: React.ReactNode; badge?: number }> = [
     { id: 'daily-log', label: t('tabDailyLog'), icon: <ClipboardEdit size={20} /> },
+    { id: 'calendar', label: t('tabCalendar'), icon: <CalendarDays size={20} /> },
     { id: 'register', label: t('tabRegister'), icon: <BookOpen size={20} /> },
     { id: 'dashboard', label: t('tabDashboard'), icon: <BarChart3 size={20} /> },
     { id: 'compare', label: t('tabCompare'), icon: <GitCompare size={20} /> },

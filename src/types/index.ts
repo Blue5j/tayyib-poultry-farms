@@ -4,7 +4,7 @@ export type SyncStatus = 'synced' | 'pending' | 'offline';
 export type EntryStatus = 'approved' | 'queued' | 'rejected';
 export type FlockStatus = 'active' | 'closed';
 export type HealthTag = 'normal' | 'illness' | 'medicine' | 'vaccine' | 'weather';
-export type TabId = 'daily-log' | 'register' | 'dashboard' | 'compare' | 'admin';
+export type TabId = 'daily-log' | 'calendar' | 'register' | 'dashboard' | 'compare' | 'admin';
 
 export interface MortalityColumnLabels {
   col1En: string;
@@ -202,4 +202,25 @@ export interface LogValidationResult {
   valid: boolean;
   errors: string[];
   warnings: string[];
+}
+
+export interface StreakInfo {
+  currentStreak: number;
+  bestStreak: number;
+  lastLogDate: string | null;
+  daysSinceLastLog: number | null;
+  isReset: boolean;
+  tier: number;
+  tierNameEn: string;
+  tierNameUr: string;
+  daysUntilReset: number | null;
+  loggedDates: string[];
+}
+
+export interface AnomalyWarning {
+  field: 'feed' | 'mortality';
+  enteredValue: number;
+  recentAverage: number;
+  multiplier: number;
+  unit: string;
 }

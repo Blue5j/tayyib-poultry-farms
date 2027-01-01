@@ -1696,13 +1696,13 @@ textarea {
 
   .m3-bottom-nav {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
     height: 76px;
-    padding: 6px 4px env(safe-area-inset-bottom, 6px);
+    padding: 6px 2px env(safe-area-inset-bottom, 6px);
     background-color: var(--bg-surface);
     border-top: 1px solid var(--border-subtle);
     box-shadow: 0 -4px 16px rgba(10, 45, 34, 0.08);
@@ -1710,8 +1710,8 @@ textarea {
   }
 
   .m3-bottom-nav .m3-nav-indicator {
-    width: 58px;
-    height: 32px;
+    width: 48px;
+    height: 30px;
   }
 
   .m3-bottom-nav .m3-nav-dest {
@@ -1774,6 +1774,433 @@ textarea {
   .auth-card-body {
     padding: 20px;
   }
+}
+
+/* ==========================================================================
+   HEN STREAK CELEBRATION OVERLAY & CALENDAR TAB
+   ========================================================================== */
+
+@keyframes wingFlapLeft {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(28deg);
+  }
+}
+
+@keyframes wingFlapRight {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-28deg);
+  }
+}
+
+@keyframes henHop {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  45% {
+    transform: translateY(-10px) scale(1.03);
+  }
+}
+
+@keyframes sunburstSpin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@keyframes confettiFall {
+  0% {
+    opacity: 1;
+    transform: translateY(-10vh) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(105vh) rotate(540deg);
+  }
+}
+
+@keyframes fireworkBurst {
+  0% {
+    transform: scale(0.2);
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+@keyframes numZoomBounce {
+  0% {
+    opacity: 0;
+    transform: scale(0.45);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.hen-hop {
+  animation: henHop var(--flap-ms, 360ms) ease-in-out infinite;
+}
+
+.hen-wing-left {
+  animation: wingFlapLeft var(--flap-ms, 360ms) ease-in-out infinite;
+}
+
+.hen-wing-right {
+  animation: wingFlapRight var(--flap-ms, 360ms) ease-in-out infinite;
+}
+
+.hen-droop {
+  filter: saturate(0.45);
+}
+
+.hen-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: radial-gradient(circle at center, #0d6e52 0%, #07382b 65%, #042119 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow: hidden;
+  animation: viewEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.hen-overlay-tier-3 {
+  background: radial-gradient(circle at center, #0f766e 0%, #0a4d3c 55%, #052e23 100%);
+}
+
+.hen-overlay-tier-4,
+.hen-overlay-tier-5 {
+  background: radial-gradient(circle at center, #b45309 0%, #0a4d3c 52%, #041f18 100%);
+}
+
+.hen-sunburst {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 140vmax;
+  height: 140vmax;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(253, 224, 71, 0.14) 0deg 12deg,
+    transparent 12deg 24deg
+  );
+  pointer-events: none;
+  animation: sunburstSpin 22s linear infinite;
+}
+
+.hen-particles-layer,
+.hen-fireworks-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.hen-confetti {
+  position: absolute;
+  top: -12px;
+  border-radius: 3px;
+  animation: confettiFall 2.2s linear infinite;
+}
+
+.hen-firework {
+  position: absolute;
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  border: 4px dashed #fde047;
+  box-shadow: 0 0 28px rgba(253, 224, 71, 0.7);
+  animation: fireworkBurst 1.3s ease-out infinite;
+}
+
+.hen-overlay-card {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  max-width: 460px;
+  width: 100%;
+  padding: 24px 20px;
+}
+
+.hen-tier-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 16px;
+  border-radius: var(--md-shape-pill);
+  background-color: rgba(255, 255, 255, 0.16);
+  color: #fde68a;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+.hen-stage {
+  position: relative;
+  width: 260px;
+  height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 8px;
+}
+
+.hen-halo {
+  position: absolute;
+  width: 210px;
+  height: 210px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(253, 224, 71, 0.34) 0%, transparent 70%);
+  z-index: 1;
+}
+
+.hen-giant-num {
+  position: relative;
+  z-index: 2;
+  font-size: clamp(132px, 24vw, 196px);
+  font-weight: 800;
+  line-height: 0.9;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+  animation: numZoomBounce 480ms cubic-bezier(0.34, 1.5, 0.64, 1) both;
+}
+
+.hen-giant-num-gold {
+  color: #fde047;
+  text-shadow: 0 10px 30px rgba(217, 119, 6, 0.55);
+}
+
+.hen-mascot-front {
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  pointer-events: none;
+}
+
+.hen-overlay-title {
+  margin: 8px 0 6px;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.hen-overlay-cheer {
+  margin: 0 0 14px;
+  font-size: 15px;
+  color: #a7f3d0;
+  max-width: 380px;
+}
+
+.hen-overlay-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.78);
+  margin-bottom: 22px;
+}
+
+.hen-continue-btn {
+  min-width: 220px;
+  background-color: #fde047;
+  color: #141916;
+  border-color: #fde047;
+}
+
+.hen-continue-btn:hover {
+  background-color: #fef08a;
+}
+
+/* Calendar Streak Hero Card */
+.streak-hero-card {
+  background: linear-gradient(135deg, #0a4d3c 0%, #0d6e52 100%);
+  color: #ffffff;
+  border-radius: var(--md-shape-xl);
+  padding: 20px 24px;
+  margin-bottom: 18px;
+  box-shadow: var(--shadow-hero);
+}
+
+.streak-hero-reset {
+  background: linear-gradient(135deg, #334155 0%, #475569 100%);
+  box-shadow: 0 8px 24px rgba(51, 65, 85, 0.22);
+}
+
+.streak-hero-left {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.streak-hero-stage {
+  position: relative;
+  width: 116px;
+  height: 112px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.streak-hero-num {
+  position: relative;
+  z-index: 1;
+  font-size: 86px;
+  font-weight: 800;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.streak-hero-hen {
+  position: absolute;
+  bottom: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+}
+
+/* Calendar Grid & Color-Coded Dots */
+.cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.cal-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.cal-weekdays {
+  margin-bottom: 6px;
+}
+
+.cal-weekday {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  padding: 4px 0;
+}
+
+.cal-cell-empty {
+  min-height: 52px;
+}
+
+.cal-cell {
+  min-height: 54px;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-canvas);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  padding: 6px 4px;
+  transition:
+    transform var(--md-spring-spatial-fast),
+    background-color var(--md-spring-effects-fast),
+    border-color var(--md-spring-effects-fast);
+}
+
+.cal-cell:hover {
+  background-color: var(--bg-tonal);
+  transform: translateY(-1px);
+}
+
+.cal-cell:active {
+  transform: scale(0.94);
+}
+
+.cal-cell-today {
+  border: 2px solid var(--forest);
+  background-color: var(--emerald-bg);
+}
+
+.cal-cell-selected {
+  box-shadow: 0 0 0 2px var(--amber);
+}
+
+.cal-day-num {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.cal-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.cal-dot-logged {
+  background-color: #10b981;
+}
+
+.cal-dot-missing {
+  background-color: #ef4444;
+}
+
+.cal-dot-future {
+  background-color: #9ca3af;
+}
+
+.cal-detail-card {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: var(--md-shape-lg);
+  background-color: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+}
+
+.cal-log-item {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  font-size: 13px;
 }
 
 /* ==========================================================================
