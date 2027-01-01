@@ -291,6 +291,7 @@ export interface FarmStoreContextValue {
   ) => Promise<{ ok: boolean; flock?: Flock; error?: string; overlapFlock?: Flock }>;
   closeFlock: (flockId: string, closureDate: string, reason?: string) => Promise<void>;
   reopenFlock: (flockId: string, reason: string) => Promise<void>;
+  deleteFlock: (flockId: string, reason?: string) => Promise<void>;
   updateSettings: (partial: Partial<FarmSettings>) => Promise<void>;
   updateFirebaseConfig: (cfg: FirebaseWebConfig | null) => void;
   resetDemoData: () => void;
@@ -1145,6 +1146,58 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [flocks, isFirebaseLive, appendAudit]
   );
 
+  const deleteFlock = useCallback(
+    async (flockId: string, reason?: string) => {
+      if (!isAdminMode) {
+        throw new Error('Admin Mode is required to delete a flock.');
+      }
+      const target = flocks.find((f) => f.id === flockId);
+      if (!target) return;
+
+      const associatedLogs = logs.filter((l) => l.flockId === flockId);
+      const remainingFlocks = flocks.filter((f) => f.id !== flockId);
+
+      setFlocks(remainingFlocks);
+      setLogs((prev) => prev.filter((l) => l.flockId !== flockId));
+
+      if (selectedFlockId === flockId) {
+        const nextFlock =
+          remainingFlocks.find((f) => f.status === 'active') ?? remainingFlocks[0] ?? null;
+        setSelectedFlockId(nextFlock ? nextFlock.id : '');
+      }
+
+      const services = isFirebaseLive ? getFirebaseServices() : null;
+      if (services?.auth.currentUser) {
+        try {
+          const batch = writeBatch(services.db);
+          batch.delete(doc(services.db, 'flocks', flockId));
+          for (const l of associatedLogs) {
+            batch.delete(doc(services.db, 'dailyLogs', l.id));
+          }
+          await batch.commit();
+        } catch {
+          setHasPendingWrites(true);
+        }
+      }
+
+      const trimmedReason = reason?.trim();
+      await appendAudit(
+        'FLOCK_DELETED',
+        'flock',
+        flockId,
+        `Deleted flock ${target.flockNumber} (${target.shedName}, ${associatedLogs.length} log(s) removed)${trimmedReason ? ` — Reason: ${trimmedReason}` : ''}`,
+        {
+          flockNumber: target.flockNumber,
+          shedId: target.shedId,
+          initialBirdCount: target.initialBirdCount,
+          deletedLogsCount: associatedLogs.length,
+        },
+        trimmedReason ? { deleted: true, reason: trimmedReason } : { deleted: true }
+      );
+    },
+    [isAdminMode, flocks, logs, selectedFlockId, isFirebaseLive, appendAudit]
+  );
+
   const updateSettings = useCallback(
     async (partial: Partial<FarmSettings>) => {
       const prevSettings = settings;
@@ -1237,6 +1290,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     createFlock,
     closeFlock,
     reopenFlock,
+    deleteFlock,
     updateSettings,
     updateFirebaseConfig,
     resetDemoData,

@@ -173,6 +173,7 @@ export type AuditAction =
   | 'FLOCK_CREATE'
   | 'FLOCK_CLOSE'
   | 'FLOCK_REOPEN'
+  | 'FLOCK_DELETED'
   | 'SETTINGS_UPDATE';
 
 export interface AuditLog {

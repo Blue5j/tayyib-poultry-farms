@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Lock, X } from 'lucide-react';
 import { useFarmStore } from '../lib/store';
 
@@ -41,7 +42,7 @@ export const AdminPasswordModal: React.FC<AdminPasswordModalProps> = ({
     }
   };
 
-  return (
+  const modal = (
     <div className="modal-backdrop no-print" role="dialog" aria-modal="true" aria-labelledby="admin-pw-title">
       <div className="modal-box">
         <div className="modal-head">
@@ -115,4 +116,7 @@ export const AdminPasswordModal: React.FC<AdminPasswordModalProps> = ({
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return modal;
+  return createPortal(modal, document.body);
 };

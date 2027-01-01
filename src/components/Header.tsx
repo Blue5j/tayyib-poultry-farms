@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   BarChart3,
   BookOpen,
@@ -226,74 +227,78 @@ export const Header: React.FC<HeaderProps> = ({ onRequestAdminUnlock }) => {
         )}
       </header>
 
-      {/* Edit Display Name M3 Expressive Dialog */}
-      {showNameModal && (
-        <div
-          className="modal-backdrop no-print"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="edit-display-name-title"
-        >
-          <div className="modal-box">
-            <div className="modal-head">
+      {/* Edit Display Name M3 Expressive Dialog (portaled to document.body for 100% fullscreen backdrop) */}
+      {showNameModal &&
+        (typeof document !== 'undefined'
+          ? createPortal(
               <div
-                style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 700, fontSize: 17 }}
-                id="edit-display-name-title"
+                className="modal-backdrop no-print"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="edit-display-name-title"
               >
-                <span className="user-avatar" style={{ width: 34, height: 34, fontSize: 14 }}>
-                  {userInitial}
-                </span>
-                <span>{t('editDisplayName')}</span>
-              </div>
-              <button
-                type="button"
-                className="modal-close-btn"
-                onClick={() => setShowNameModal(false)}
-                aria-label={t('cancel')}
-              >
-                <X size={18} />
-              </button>
-            </div>
+                <div className="modal-box">
+                  <div className="modal-head">
+                    <div
+                      style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 700, fontSize: 17 }}
+                      id="edit-display-name-title"
+                    >
+                      <span className="user-avatar" style={{ width: 34, height: 34, fontSize: 14 }}>
+                        {userInitial}
+                      </span>
+                      <span>{t('editDisplayName')}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="modal-close-btn"
+                      onClick={() => setShowNameModal(false)}
+                      aria-label={t('cancel')}
+                    >
+                      <X size={18} />
+                    </button>
+                  </div>
 
-            <form className="modal-body" onSubmit={handleSaveDisplayName}>
-              <div className="field">
-                <label className="field-label" htmlFor="edit-display-name-input">
-                  {t('displayNameLabel')}
-                </label>
-                <input
-                  ref={nameInputRef}
-                  id="edit-display-name-input"
-                  type="text"
-                  className="field-input"
-                  value={nameDraft}
-                  onChange={(e) => setNameDraft(e.target.value)}
-                  placeholder={t('displayNamePlaceholder')}
-                  maxLength={60}
-                  required
-                />
-              </div>
+                  <form className="modal-body" onSubmit={handleSaveDisplayName}>
+                    <div className="field">
+                      <label className="field-label" htmlFor="edit-display-name-input">
+                        {t('displayNameLabel')}
+                      </label>
+                      <input
+                        ref={nameInputRef}
+                        id="edit-display-name-input"
+                        type="text"
+                        className="field-input"
+                        value={nameDraft}
+                        onChange={(e) => setNameDraft(e.target.value)}
+                        placeholder={t('displayNamePlaceholder')}
+                        maxLength={60}
+                        required
+                      />
+                    </div>
 
-              <div className="modal-actions">
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => setShowNameModal(false)}
-                  disabled={savingName}
-                >
-                  {t('cancel')}
-                </button>
-                <button
-                  type="submit"
-                  className="btn btn-sm btn-primary"
-                  disabled={savingName || !nameDraft.trim()}
-                >
-                  {t('saveNameBtn')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+                    <div className="modal-actions">
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => setShowNameModal(false)}
+                        disabled={savingName}
+                      >
+                        {t('cancel')}
+                      </button>
+                      <button
+                        type="submit"
+                        className="btn btn-sm btn-primary"
+                        disabled={savingName || !nameDraft.trim()}
+                      >
+                        {t('saveNameBtn')}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>,
+              document.body
+            )
+          : null)}
     </>
   );
 };

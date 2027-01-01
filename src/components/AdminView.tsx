@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -40,6 +41,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
     language,
     sheds,
     flocks,
+    logs,
     users,
     settings,
     auditLogs,
@@ -52,9 +54,35 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
     createFlock,
     closeFlock,
     reopenFlock,
+    deleteFlock,
     updateSettings,
     updateFirebaseConfig,
   } = useFarmStore();
+
+  // Delete Flock modal state
+  const [deleteFlockTarget, setDeleteFlockTarget] = useState<Flock | null>(null);
+  const [deleteFlockReason, setDeleteFlockReason] = useState('');
+  const [deletingFlock, setDeletingFlock] = useState(false);
+  const [flockDeletedBanner, setFlockDeletedBanner] = useState('');
+
+  const renderPortal = (node: React.ReactNode) =>
+    typeof document !== 'undefined' ? createPortal(node, document.body) : node;
+
+  const handleConfirmDeleteFlock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deleteFlockTarget) return;
+    setDeletingFlock(true);
+    try {
+      const label = `${deleteFlockTarget.flockNumber} (${deleteFlockTarget.shedName})`;
+      await deleteFlock(deleteFlockTarget.id, deleteFlockReason.trim() || undefined);
+      setDeleteFlockTarget(null);
+      setDeleteFlockReason('');
+      setFlockDeletedBanner(`${t('flockDeletedSuccess')} (${label})`);
+      setTimeout(() => setFlockDeletedBanner(''), 5000);
+    } finally {
+      setDeletingFlock(false);
+    }
+  };
 
   // Manage Daily Logs (Search & Delete) state
   const [logSearchQuery, setLogSearchQuery] = useState('');
@@ -691,6 +719,15 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
           </button>
         </div>
 
+        {flockDeletedBanner && (
+          <div style={{ padding: '0 22px 12px' }}>
+            <div className="notice-box notice-feed" role="status" style={{ marginBottom: 0 }}>
+              <CheckCircle2 size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+              <span>{flockDeletedBanner}</span>
+            </div>
+          </div>
+        )}
+
         <div className="table-scroll" style={{ border: 'none' }}>
           <table className="ledger-table">
             <thead>
@@ -731,31 +768,44 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
                       </span>
                     </td>
                     <td>
-                      {f.status === 'active' ? (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                        {f.status === 'active' ? (
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => {
+                              setLifecycleDate(getTodayIso());
+                              setLifecycleReason('');
+                              setLifecycleTarget({ mode: 'close', flock: f });
+                            }}
+                          >
+                            {t('closeFlockBtn')}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-warn"
+                            onClick={() => {
+                              setLifecycleReason('');
+                              setLifecycleTarget({ mode: 'reopen', flock: f });
+                            }}
+                          >
+                            <RotateCcw size={13} />
+                            <span>{t('reopenFlockBtn')}</span>
+                          </button>
+                        )}
                         <button
                           type="button"
-                          className="btn btn-sm"
+                          className="btn btn-sm btn-danger btn-pill"
                           onClick={() => {
-                            setLifecycleDate(getTodayIso());
-                            setLifecycleReason('');
-                            setLifecycleTarget({ mode: 'close', flock: f });
+                            setDeleteFlockReason('');
+                            setDeleteFlockTarget(f);
                           }}
                         >
-                          {t('closeFlockBtn')}
+                          <Trash2 size={14} />
+                          <span>{t('deleteFlockBtn')}</span>
                         </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-warn"
-                          onClick={() => {
-                            setLifecycleReason('');
-                            setLifecycleTarget({ mode: 'reopen', flock: f });
-                          }}
-                        >
-                          <RotateCcw size={13} />
-                          <span>{t('reopenFlockBtn')}</span>
-                        </button>
-                      )}
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -1114,9 +1164,10 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
         )}
       </div>
 
-      {/* NEW FLOCK MODAL */}
-      {showNewFlockModal && (
-        <div className="modal-backdrop no-print" role="dialog" aria-modal="true">
+      {/* NEW FLOCK MODAL (portaled to document.body) */}
+      {showNewFlockModal &&
+        renderPortal(
+          <div className="modal-backdrop no-print" role="dialog" aria-modal="true">
           <div className="modal-box">
             <div className="modal-head">
               <span style={{ fontWeight: 600, fontSize: 16 }}>{t('newFlockBtn')}</span>
@@ -1241,11 +1292,12 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
             </div>
           </div>
         </div>
-      )}
+        )}
 
-      {/* CLOSE / REOPEN FLOCK MODAL */}
-      {lifecycleTarget && (
-        <div className="modal-backdrop no-print" role="dialog" aria-modal="true">
+      {/* CLOSE / REOPEN FLOCK MODAL (portaled to document.body) */}
+      {lifecycleTarget &&
+        renderPortal(
+          <div className="modal-backdrop no-print" role="dialog" aria-modal="true">
           <div className="modal-box">
             <div className="modal-head">
               <span style={{ fontWeight: 600, fontSize: 16 }}>
@@ -1305,11 +1357,103 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
             </form>
           </div>
         </div>
-      )}
+        )}
 
-      {/* DELETE DAILY LOG CONFIRMATION MODAL */}
-      {deleteTarget && (
-        <div className="modal-backdrop no-print" role="dialog" aria-modal="true" aria-labelledby="delete-log-title">
+      {/* DELETE FLOCK CONFIRMATION MODAL (portaled to document.body) */}
+      {deleteFlockTarget &&
+        renderPortal(
+          <div
+            className="modal-backdrop no-print"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-flock-title"
+          >
+            <div className="modal-box" style={{ border: '2px solid var(--crimson)' }}>
+              <div className="modal-head">
+                <div
+                  style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 700, fontSize: 16 }}
+                  id="delete-flock-title"
+                >
+                  <span
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: '50%',
+                      backgroundColor: 'var(--crimson-bg)',
+                      color: 'var(--crimson)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Trash2 size={16} />
+                  </span>
+                  <span>{t('confirmDeleteFlockTitle')}</span>
+                </div>
+                <button
+                  type="button"
+                  className="modal-close-btn"
+                  onClick={() => setDeleteFlockTarget(null)}
+                  aria-label={t('cancel')}
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <form className="modal-body" onSubmit={handleConfirmDeleteFlock}>
+                <p style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--ink-secondary)' }}>
+                  {t('confirmDeleteFlockPrompt')}
+                </p>
+
+                <div className="notice-box notice-mort" style={{ marginBottom: 14 }}>
+                  <div className="mono" style={{ fontSize: 13 }}>
+                    <strong>{deleteFlockTarget.flockNumber}</strong> ({deleteFlockTarget.shedName}) ·{' '}
+                    {deleteFlockTarget.initialBirdCount.toLocaleString()} {t('birdsShort')}
+                    <div style={{ marginTop: 4 }}>
+                      {logs.filter((l) => l.flockId === deleteFlockTarget.id).length} daily log(s) will also be permanently deleted.
+                    </div>
+                  </div>
+                </div>
+
+                <div className="field">
+                  <label className="field-label" htmlFor="delete-flock-reason">
+                    {t('deleteReasonLabel')}
+                  </label>
+                  <input
+                    id="delete-flock-reason"
+                    className="field-input"
+                    value={deleteFlockReason}
+                    onChange={(e) => setDeleteFlockReason(e.target.value)}
+                    placeholder={t('deleteFlockReasonPlaceholder')}
+                  />
+                </div>
+
+                <div className="modal-actions">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-pill"
+                    onClick={() => setDeleteFlockTarget(null)}
+                    disabled={deletingFlock}
+                  >
+                    {t('cancel')}
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn-sm btn-danger-solid btn-pill"
+                    disabled={deletingFlock}
+                  >
+                    <Trash2 size={14} />
+                    <span>{t('deleteFlockBtn')}</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+      {/* DELETE DAILY LOG CONFIRMATION MODAL (portaled to document.body) */}
+      {deleteTarget &&
+        renderPortal(
+          <div className="modal-backdrop no-print" role="dialog" aria-modal="true" aria-labelledby="delete-log-title">
           <div className="modal-box">
             <div className="modal-head">
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 600, fontSize: 16 }} id="delete-log-title">
@@ -1394,15 +1538,16 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
             </form>
           </div>
         </div>
-      )}
-      {/* FIREBASE DANGER ZONE CONFIRMATION MODAL */}
-      {pendingFirebaseAction && (
-        <div
-          className="modal-backdrop no-print"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="firebase-danger-confirm-title"
-        >
+        )}
+      {/* FIREBASE DANGER ZONE CONFIRMATION MODAL (portaled to document.body) */}
+      {pendingFirebaseAction &&
+        renderPortal(
+          <div
+            className="modal-backdrop no-print"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="firebase-danger-confirm-title"
+          >
           <div className="modal-box" style={{ border: '2px solid var(--md-sys-color-error)' }}>
             <div className="modal-head">
               <div
@@ -1463,7 +1608,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
             </div>
           </div>
         </div>
-      )}
+        )}
     </div>
   );
 };

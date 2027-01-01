@@ -142,6 +142,39 @@ textarea {
   color: inherit;
 }
 
+button,
+a,
+.btn,
+.hdr-pill,
+.user-profile-pill,
+.stepper-pill,
+.chip-btn,
+.date-chip,
+.seg-btn,
+.m3-nav-dest,
+.google-signin-btn {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus,
+button:focus:not(:focus-visible),
+a:focus,
+a:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.btn:focus-visible,
+.hdr-pill:focus-visible,
+.user-profile-pill:focus-visible,
+.stepper-pill:focus-visible,
+.chip-btn:focus-visible,
+.date-chip:focus-visible,
+.seg-btn:focus-visible,
+.google-signin-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(13, 110, 82, 0.35);
+}
+
 .mono,
 .num {
   font-family: var(--font-mono);
@@ -350,7 +383,7 @@ textarea {
 
 .m3-nav-dest:active .m3-nav-indicator {
   transform: scale(0.92);
-  border-radius: 12px;
+  border-radius: var(--md-shape-pill);
 }
 
 .m3-nav-dest-active {
@@ -497,7 +530,7 @@ textarea {
 }
 
 .hdr-pill:active {
-  border-radius: 10px;
+  border-radius: var(--md-shape-pill);
   transform: scale(0.95);
 }
 
@@ -505,7 +538,7 @@ textarea {
   background-color: var(--forest);
   color: var(--forest-mint);
   border-color: var(--forest);
-  border-radius: 12px;
+  border-radius: var(--md-shape-pill);
 }
 
 .hdr-pill-admin-on:hover {
@@ -576,7 +609,7 @@ textarea {
 }
 
 .user-profile-pill:active {
-  border-radius: 12px;
+  border-radius: var(--md-shape-pill);
   transform: scale(0.95);
 }
 
@@ -822,7 +855,7 @@ textarea {
 
 .stepper-pill:active {
   transform: scale(0.92);
-  border-radius: 10px;
+  border-radius: var(--md-shape-pill);
 }
 
 .stepper-pill-feed:hover {
@@ -1133,7 +1166,7 @@ textarea {
 }
 
 .btn:active:not(:disabled) {
-  border-radius: 14px;
+  border-radius: var(--md-shape-pill);
   transform: scale(0.95);
 }
 
@@ -1249,7 +1282,7 @@ textarea {
 .seg-btn-active {
   background-color: var(--forest);
   color: #ffffff;
-  border-radius: 12px;
+  border-radius: var(--md-shape-pill);
 }
 
 /* ==========================================================================
@@ -1375,7 +1408,7 @@ textarea {
   background-color: var(--forest);
   border-color: var(--forest);
   color: #ffffff;
-  border-radius: 14px;
+  border-radius: var(--md-shape-pill);
   font-weight: 700;
 }
 
@@ -1608,7 +1641,7 @@ textarea {
 }
 
 .google-signin-btn:active:not(:disabled) {
-  border-radius: 14px;
+  border-radius: var(--md-shape-pill);
   transform: scale(0.96);
 }
 
@@ -1620,13 +1653,15 @@ textarea {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background-color: rgba(20, 25, 22, 0.52);
+  width: 100vw;
+  height: 100dvh;
+  background-color: rgba(20, 25, 22, 0.56);
   backdrop-filter: blur(2px);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 16px;
-  z-index: 120;
+  z-index: 9500;
 }
 
 .modal-box {

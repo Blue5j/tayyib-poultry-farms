@@ -389,4 +389,67 @@ describe('SRS Section 19 — Clean Start, Session Persistence, Queue, Permit, Ad
     expect(logRes!.ok).toBe(true);
     expect(logRes!.log?.submittedByName).toBe('Numan Ahsan');
   });
+
+  it('Admin Flock Delete Test: requires Admin Mode, deletes flock + cascades logs, updates selectedFlockId, appends FLOCK_DELETED audit', async () => {
+    const seed = buildSampleData();
+    window.localStorage.setItem(
+      'tpf_state_v2',
+      JSON.stringify({
+        sheds: seed.sheds,
+        flocks: seed.flocks,
+        logs: seed.logs,
+        users: seed.users,
+        settings: DEFAULT_SETTINGS,
+        auditLogs: seed.auditLogs,
+      })
+    );
+
+    const wrapper: React.FC<{ children: React.ReactNode }> = ({ children }) =>
+      React.createElement(StoreProvider, null, children);
+
+    const { result } = renderHook(() => useFarmStore(), { wrapper });
+
+    act(() => {
+      result.current.signInDemoUser('admin');
+    });
+
+    const targetFlockId = 'flk-2026-04';
+    expect(result.current.flocks.some((f) => f.id === targetFlockId)).toBe(true);
+    const targetLogsBefore = result.current.logs.filter((l) => l.flockId === targetFlockId);
+    expect(targetLogsBefore).toHaveLength(8);
+    expect(result.current.selectedFlockId).toBe(targetFlockId);
+
+    // Must reject when NOT in Admin Mode
+    await expect(
+      result.current.deleteFlock(targetFlockId, 'Unauthorized')
+    ).rejects.toThrow(/admin/i);
+
+    // Unlock Admin Mode & delete flock
+    act(() => {
+      expect(result.current.unlockAdminMode('muhammad1numan1ahsan')).toBe(true);
+    });
+
+    await act(async () => {
+      await result.current.deleteFlock(targetFlockId, 'Test batch cleanup');
+    });
+
+    // Flock & all 8 of its logs removed
+    expect(result.current.flocks.some((f) => f.id === targetFlockId)).toBe(false);
+    expect(result.current.logs.filter((l) => l.flockId === targetFlockId)).toHaveLength(0);
+
+    // selectedFlockId updated to next remaining flock
+    expect(result.current.selectedFlockId).not.toBe(targetFlockId);
+    expect(result.current.selectedFlockId).toBe(result.current.flocks[0].id);
+
+    // Audit trail has FLOCK_DELETED with snapshot and reason
+    const auditEntry = result.current.auditLogs.find(
+      (a) => a.action === 'FLOCK_DELETED' && a.entityId === targetFlockId
+    );
+    expect(auditEntry).toBeDefined();
+    expect(auditEntry?.summary).toContain('Test batch cleanup');
+    expect(auditEntry?.previousValue).toMatchObject({
+      flockNumber: 'FLK-2026-04',
+      deletedLogsCount: 8,
+    });
+  });
 });

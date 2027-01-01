@@ -232,6 +232,13 @@ export const TRANSLATIONS = {
     // 1-Tap Management WhatsApp Digest
     whatsappFarmDigest: "Today's Farm Summary",
     digestCopied: 'Copied & Opening WhatsApp',
+
+    // Admin Flock Delete
+    deleteFlockBtn: 'Delete Flock',
+    confirmDeleteFlockTitle: 'Delete Flock Permanently',
+    confirmDeleteFlockPrompt: 'Are you sure you want to permanently delete this flock and all of its associated daily logs? This cannot be undone.',
+    deleteFlockReasonPlaceholder: 'e.g. Created by mistake or test batch',
+    flockDeletedSuccess: 'Flock and its associated daily logs were deleted.',
   },
   ur: {
     farmTitle: 'طیب پولٹری فارمز',
@@ -464,6 +471,13 @@ export const TRANSLATIONS = {
     // 1-Tap Management WhatsApp Digest
     whatsappFarmDigest: 'آج کا فارم خلاصہ',
     digestCopied: 'کاپی ہو گیا اور واٹس ایپ کھل رہا ہے',
+
+    // Admin Flock Delete
+    deleteFlockBtn: 'فلاک حذف کریں',
+    confirmDeleteFlockTitle: 'فلاک مستقل طور پر حذف کریں',
+    confirmDeleteFlockPrompt: 'کیا آپ واقعی یہ فلاک اور اس کے تمام روزانہ لاگز مستقل طور پر حذف کرنا چاہتے ہیں؟ یہ عمل واپس نہیں ہو سکتا۔',
+    deleteFlockReasonPlaceholder: 'مثلاً غلطی سے بنایا گیا یا ٹیسٹ فلاک',
+    flockDeletedSuccess: 'فلاک اور اس کے تمام روزانہ لاگز حذف کر دیے گئے۔',
   },
 } as const;
 

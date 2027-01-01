@@ -502,6 +502,7 @@ service cloud.firestore {
           'FLOCK_CREATE',
           'FLOCK_CLOSE',
           'FLOCK_REOPEN',
+          'FLOCK_DELETED',
           'SETTINGS_UPDATE'
         ] &&
         data.entityType in ['dailyLog', 'user', 'flock', 'settings'] &&
@@ -584,7 +585,8 @@ service cloud.firestore {
       allow update: if isAdmin() &&
         isValidFlock(request.resource.data, flockId) &&
         areImmutableFieldsUnchanged(['id', 'createdAt']);
-      allow delete: if false;
+      // Only admins may delete flocks (audited via FLOCK_DELETED in auditLogs).
+      allow delete: if isAdmin();
     }
 
     // Daily feed and mortality ledger entries
@@ -653,7 +655,8 @@ service cloud.firestore {
       allow create: if isAuthenticated() &&
         isValidAuditLog(request.resource.data, auditId) &&
         request.resource.data.actorUid == request.auth.uid &&
-        (request.resource.data.action != 'LOG_DELETED' || isAdmin());
+        (request.resource.data.action != 'LOG_DELETED' || isAdmin()) &&
+        (request.resource.data.action != 'FLOCK_DELETED' || isAdmin());
       allow update, delete: if false;
     }
 
