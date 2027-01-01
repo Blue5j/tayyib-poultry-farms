@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   Calendar,
   ChevronDown,
-  Clock,
   CloudRain,
   HeartPulse,
   MessageCircle,
@@ -60,7 +59,6 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
   onGoToAdmin,
 }) => {
   const {
-    currentUser,
     flocks,
     logs,
     selectedFlockId,
@@ -107,7 +105,6 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
   const [warnings, setWarnings] = useState<string[]>([]);
   const [statusMessage, setStatusMessage] = useState<{
     id: number;
-    type: 'approved' | 'queued';
     text: string;
     logDate: string;
   } | null>(null);
@@ -262,11 +259,9 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
         if (res.warnings && res.warnings.length > 0) {
           setWarnings(res.warnings);
         }
-        const isQueued = res.log.entryStatus === 'queued';
         setStatusMessage({
           id: Date.now(),
-          type: isQueued ? 'queued' : 'approved',
-          text: isQueued ? t('queuedSuccess') : t('savedSuccess'),
+          text: t('savedSuccess'),
           logDate: res.log.date,
         });
 
@@ -375,17 +370,6 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
 
   return (
     <div className="view-enter">
-      {/* First-Entry Review Notice for unpermitted employees */}
-      {currentUser && !currentUser.permitted && (
-        <div className="notice-box notice-warn" role="status">
-          <Clock size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-          <div>
-            <div style={{ fontWeight: 700 }}>{t('firstEntryNoticeTitle')}</div>
-            <div style={{ marginTop: 2 }}>{t('firstEntryNoticeBody')}</div>
-          </div>
-        </div>
-      )}
-
       <form onSubmit={handleSubmit}>
         {/* DEEP-FOREST FLOCK HERO BANNER */}
         <section className="hero-banner">
@@ -857,31 +841,27 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
         {statusMessage && (
           <div
             key={statusMessage.id}
-            className={statusMessage.type === 'queued' ? 'notice-box notice-warn' : 'celebrate-banner'}
+            className="celebrate-banner"
             role="status"
           >
-            {statusMessage.type === 'approved' ? (
-              <span className="celebrate-check-wrap" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                  <path className="celebrate-check-path" d="M20 6L9 17l-5-5" />
-                </svg>
-                {SPARK_VECTORS.map((s, idx) => (
-                  <span
-                    key={idx}
-                    className="spark-dot"
-                    style={
-                      {
-                        backgroundColor: s.color,
-                        '--tx': s.tx,
-                        '--ty': s.ty,
-                      } as React.CSSProperties
-                    }
-                  />
-                ))}
-              </span>
-            ) : (
-              <Clock size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-            )}
+            <span className="celebrate-check-wrap" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                <path className="celebrate-check-path" d="M20 6L9 17l-5-5" />
+              </svg>
+              {SPARK_VECTORS.map((s, idx) => (
+                <span
+                  key={idx}
+                  className="spark-dot"
+                  style={
+                    {
+                      backgroundColor: s.color,
+                      '--tx': s.tx,
+                      '--ty': s.ty,
+                    } as React.CSSProperties
+                  }
+                />
+              ))}
+            </span>
             <div style={{ flex: 1 }}>
               <strong>{statusMessage.text}</strong> ({statusMessage.logDate})
             </div>

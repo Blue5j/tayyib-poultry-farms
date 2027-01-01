@@ -1731,12 +1731,12 @@ a:focus:not(:focus-visible) {
 
   .m3-bottom-nav {
     display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     position: fixed;
     left: 0;
     right: 0;
     bottom: 0;
-    height: 74px;
+    height: 76px;
     padding: 6px 2px env(safe-area-inset-bottom, 6px);
     background-color: var(--bg-surface);
     border-top: 1px solid var(--border-subtle);
@@ -1745,13 +1745,13 @@ a:focus:not(:focus-visible) {
   }
 
   .m3-bottom-nav .m3-nav-indicator {
-    width: 40px;
-    height: 28px;
+    width: 48px;
+    height: 30px;
   }
 
   .m3-bottom-nav .m3-nav-label {
-    font-size: 10px;
-    max-width: 52px;
+    font-size: 11px;
+    max-width: 60px;
   }
 
   .m3-bottom-nav .m3-nav-dest {

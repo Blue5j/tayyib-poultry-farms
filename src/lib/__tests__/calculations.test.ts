@@ -12,7 +12,13 @@ import {
   validateDailyLogInput,
 } from '../calculations';
 import { buildSampleData, DEFAULT_SETTINGS } from '../sampleData';
-import { buildManagementWhatsAppDigest, buildSingleLogExportData } from '../exports';
+import {
+  buildFullFlockReportExportData,
+  buildManagementWhatsAppDigest,
+  buildSingleChartExportData,
+  buildSingleLogExportData,
+  exportToGoogleSheets,
+} from '../exports';
 
 function makeFlock(overrides: Partial<Flock> = {}): Flock {
   return {
@@ -502,5 +508,48 @@ describe('SRS Section 19 — Feed & Register Calculations', () => {
     expect(summaryAfter.cumulativeMortality).toBe(28);
     expect(summaryAfter.remainingBirds).toBe(9972);
     expect(summaryAfter.missingDates).toEqual(['2026-12-30']);
+  });
+
+  it('Google Sheets Export Builders & Empty-Sheet Guard: produces non-empty rows + native addChart specs and rejects 0-row exports', async () => {
+    const todayIso = '2026-03-20';
+    const sample = buildSampleData(todayIso);
+    const flock = sample.flocks.find((f) => f.id === 'flk-2026-04')!;
+    const computed = computeFlockLogs(flock, sample.logs);
+    const summary = computeFlockSummary(flock, sample.logs, { todayIso });
+
+    // 1. buildSingleChartExportData produces non-empty rows + 1 native chart spec
+    const chartExport = buildSingleChartExportData({
+      title: 'FLK-2026-04 Feed Trend',
+      metricLabel: 'Cumulative Feed (Bags)',
+      xAxisLabel: 'Day',
+      seriesLabels: ['Daily Feed (Bags)', 'Cumulative Feed (Bags)'],
+      rows: computed.map((c) => [`Day ${c.flockAgeDay}`, c.dailyFeedBags, c.cumulativeFeedBags]),
+      chartType: 'LINE',
+    });
+    expect(chartExport.rows.length).toBe(8);
+    expect(chartExport.charts).toBeDefined();
+    expect(chartExport.charts!.length).toBe(1);
+    expect(chartExport.charts![0].chartType).toBe('LINE');
+
+    // 2. buildFullFlockReportExportData produces 3 tabs + 2 native Google Sheets charts
+    const fullReport = buildFullFlockReportExportData(flock, computed, summary, DEFAULT_SETTINGS, 'en');
+    expect(fullReport.sheets).toBeDefined();
+    expect(fullReport.sheets!.length).toBe(3);
+    expect(fullReport.sheets!.every((s) => s.rows.length > 0)).toBe(true);
+    expect(fullReport.charts).toBeDefined();
+    expect(fullReport.charts!.length).toBe(2);
+
+    // 3. exportToGoogleSheets rejects 0-row exports with a clear human-friendly minimum-logs message
+    await expect(
+      exportToGoogleSheets({
+        payload: {
+          title: 'Empty Export',
+          sheetName: 'Daily Register',
+          headers: ['Date', 'Feed'],
+          rows: [],
+        },
+        accessToken: 'fake-token',
+      })
+    ).rejects.toThrow(/at least 1 daily log/i);
   });
 });

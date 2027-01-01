@@ -16,7 +16,6 @@ import {
   Settings,
   ShieldCheck,
   Trash2,
-  UserCheck,
   Users,
   X,
 } from 'lucide-react';
@@ -47,11 +46,8 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
     users,
     settings,
     auditLogs,
-    queuedLogs,
     t,
     getComputedLogs,
-    permitUser,
-    rejectQueuedLog,
     deleteDailyLog,
     createFlock,
     closeFlock,
@@ -206,7 +202,6 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
   const [fbMsg, setFbMsg] = useState('');
   const [firebaseEditUnlocked, setFirebaseEditUnlocked] = useState(false);
   const [pendingFirebaseAction, setPendingFirebaseAction] = useState<'save' | 'clear' | null>(null);
-  const [permitCelebration, setPermitCelebration] = useState('');
 
   // Progressive disclosure accordions for secondary / rare Admin configs
   const [openEmployees, setOpenEmployees] = useState(false);
@@ -250,7 +245,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
     );
   }
 
-  const permittedUsers = users.filter((u) => u.permitted);
+  const teamMembers = users;
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -358,110 +353,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
 
   return (
     <div className="view-enter">
-      {permitCelebration && (
-        <div className="celebrate-banner" role="status">
-          <span className="celebrate-check-wrap" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-              <path className="celebrate-check-path" d="M20 6L9 17l-5-5" />
-            </svg>
-          </span>
-          <span>{permitCelebration}</span>
-        </div>
-      )}
-
-      {/* 1. PENDING USER APPROVALS (QUEUED FIRST ENTRIES) */}
-      <div className="ledger-panel">
-        <div
-          className="ledger-panel-header"
-          style={{
-            backgroundColor: queuedLogs.length > 0 ? 'var(--warn-bg)' : 'var(--bg-surface)',
-          }}
-        >
-          <h2 className="ledger-panel-title">
-            <UserCheck size={16} />
-            <span>{t('pendingQueueTitle')}</span>
-          </h2>
-          <span className="badge badge-warn mono">{queuedLogs.length}</span>
-        </div>
-
-        <div className="ledger-panel-body">
-          {queuedLogs.length === 0 ? (
-            <div style={{ color: 'var(--ink-muted)', fontSize: 13 }}>{t('noPendingQueue')}</div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {queuedLogs.map((q) => {
-                const flock = flocks.find((f) => f.id === q.flockId);
-                return (
-                  <div
-                    key={q.id}
-                    style={{
-                      border: '1px solid var(--warn-border)',
-                      borderRadius: 'var(--radius-card)',
-                      backgroundColor: 'var(--warn-bg)',
-                      padding: 16,
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 12,
-                    }}
-                  >
-                    <div style={{ minWidth: 240, flex: '1 1 300px' }}>
-                      <div style={{ fontWeight: 600, fontSize: 15, color: 'var(--ink)' }}>
-                        {q.submittedByName}{' '}
-                        <span className="mono" style={{ fontSize: 12, fontWeight: 400, color: 'var(--ink-secondary)' }}>
-                          ({q.submittedByEmail})
-                        </span>
-                      </div>
-                      <div className="mono" style={{ fontSize: 13, marginTop: 4, color: 'var(--ink)' }}>
-                        {flock?.flockNumber ?? q.flockId} · {q.date} · Feed:{' '}
-                        <strong>
-                          {q.dayFeedBags}+{q.nightFeedBags} bags
-                        </strong>{' '}
-                        · Mort:{' '}
-                        <strong>
-                          {q.dayMortality ?? '—'}+{q.nightMortality ?? '—'}
-                        </strong>
-                      </div>
-                      {q.remarks && (
-                        <div dir="auto" style={{ fontSize: 13, marginTop: 4 }}>
-                          {q.remarks}
-                        </div>
-                      )}
-                    </div>
-
-                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-primary btn-pill"
-                        onClick={async () => {
-                          await permitUser(q.submittedByUid);
-                          setPermitCelebration(
-                            `${q.submittedByName} permanently permitted & entry approved!`
-                          );
-                          setTimeout(() => setPermitCelebration(''), 4000);
-                        }}
-                      >
-                        <CheckCircle2 size={15} />
-                        <span>{t('permitUserPermanent')}</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-danger btn-pill"
-                        onClick={() => void rejectQueuedLog(q.id)}
-                      >
-                        <span>{t('rejectEntry')}</span>
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* 2. MANAGE DAILY LOGS (SEARCH & DELETE) */}
+      {/* 1. MANAGE DAILY LOGS (SEARCH & DELETE) */}
       <div className="ledger-panel">
         <div className="ledger-panel-header">
           <div>
@@ -684,7 +576,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
         </div>
       </div>
 
-      {/* 3. AUTHORIZED EMPLOYEES (COLLAPSIBLE ACCORDION) */}
+      {/* 3. TEAM MEMBERS (COLLAPSIBLE ACCORDION) */}
       <div className="accordion-card">
         <button
           type="button"
@@ -694,8 +586,8 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <Users size={17} style={{ color: 'var(--forest)' }} />
-            <h2 className="ledger-panel-title">{t('authorizedEmployeesTitle')}</h2>
-            <span className="badge badge-neutral mono">{permittedUsers.length}</span>
+            <h2 className="ledger-panel-title">{t('teamMembersTitle')}</h2>
+            <span className="badge badge-neutral mono">{teamMembers.length}</span>
           </div>
           <ChevronDown
             size={18}
@@ -710,30 +602,28 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
                 <tr>
                   <th>Name</th>
                   <th>Email</th>
-                  <th>Status</th>
-                  <th>Permitted By</th>
+                  <th>Role</th>
                 </tr>
               </thead>
               <tbody>
-                {permittedUsers.length === 0 ? (
+                {teamMembers.length === 0 ? (
                   <tr>
-                    <td colSpan={4} style={{ textAlign: 'center', padding: 20, color: 'var(--ink-muted)' }}>
+                    <td colSpan={3} style={{ textAlign: 'center', padding: 20, color: 'var(--ink-muted)' }}>
                       {language === 'ur'
-                        ? 'ابھی تک کوئی مجاز ملازم موجود نہیں۔'
-                        : 'No authorized employees yet.'}
+                        ? 'ابھی تک کوئی ٹیم ممبر موجود نہیں۔'
+                        : 'No team members signed in yet.'}
                     </td>
                   </tr>
                 ) : (
-                  permittedUsers.map((u) => (
+                  teamMembers.map((u) => (
                     <tr key={u.uid}>
                       <td style={{ fontWeight: 700 }}>{u.displayName}</td>
                       <td className="mono">{u.email}</td>
                       <td>
                         <span className="badge badge-feed">
-                          {u.isAdmin ? 'Admin / Permitted' : 'Permitted'}
+                          {u.isAdmin ? 'Admin' : 'Staff'}
                         </span>
                       </td>
-                      <td>{u.permittedBy ?? 'System'}</td>
                     </tr>
                   ))
                 )}

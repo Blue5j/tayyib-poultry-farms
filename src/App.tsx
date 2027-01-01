@@ -6,10 +6,9 @@ import { AdminPasswordModal } from './components/AdminPasswordModal';
 import { AdminView } from './components/AdminView';
 import { AuthGate } from './components/AuthGate';
 import { CalendarView } from './components/CalendarView';
+import { ChartsView } from './components/ChartsView';
 import { ChatView } from './components/ChatView';
-import { CompareView } from './components/CompareView';
 import { DailyLogView } from './components/DailyLogView';
-import { DashboardView } from './components/DashboardView';
 import { AppNavigation, Header } from './components/Header';
 import { ReferenceViewer } from './components/ReferenceViewer';
 import { RegisterView } from './components/RegisterView';
@@ -93,8 +92,7 @@ const FarmAppShell: React.FC = () => {
               onGoToAdmin={() => setActiveTab('admin')}
             />
           )}
-          {activeTab === 'dashboard' && <DashboardView />}
-          {activeTab === 'compare' && <CompareView />}
+          {activeTab === 'charts' && <ChartsView />}
           {activeTab === 'chat' && <ChatView />}
           {activeTab === 'admin' && (
             <AdminView onRequestAdminUnlock={() => setShowAdminModal(true)} />

@@ -8,8 +8,7 @@ export type TabId =
   | 'daily-log'
   | 'calendar'
   | 'register'
-  | 'dashboard'
-  | 'compare'
+  | 'charts'
   | 'chat'
   | 'admin';
 

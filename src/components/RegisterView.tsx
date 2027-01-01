@@ -159,7 +159,37 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
               </select>
             </div>
 
-            <ExportBar mode="register" flockId={selectedFlock.id} />
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+              <ExportBar mode="register" flockId={selectedFlock.id} />
+              <ExportBar mode="full-report" flockId={selectedFlock.id} compact />
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 8,
+              alignItems: 'center',
+              marginTop: 12,
+              fontSize: 12,
+              color: 'var(--ink-secondary)',
+            }}
+          >
+            <span className="badge badge-neutral mono">
+              {selectedFlock.flockNumber} · {selectedFlock.shedName}
+            </span>
+            <span className="badge badge-neutral mono">
+              {t('placementDate')}: {selectedFlock.placementDate}
+            </span>
+            <span className="badge badge-neutral">
+              {selectedFlock.breed} · {selectedFlock.supervisorName}
+            </span>
+            {summary && (
+              <span className="badge badge-feed mono">
+                {summary.loggedDays} {t('colLoggedDays')} · {summary.cumulativeFeedBags} {t('bagsShort')} · {summary.cumulativeMortality} {t('colCumMort')}
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -187,44 +217,6 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
           </div>
         </div>
       )}
-
-      {/* Flock Metadata Summary Bar (visible on screen & print) */}
-      <div className="kpi-strip">
-        <div className="kpi-cell">
-          <div className="kpi-label">
-            {selectedFlock.flockNumber} · {selectedFlock.shedName}
-          </div>
-          <div className="kpi-value">{selectedFlock.placementDate}</div>
-          <div className="kpi-sub">
-            {selectedFlock.breed} · {selectedFlock.supervisorName}
-          </div>
-        </div>
-        <div className="kpi-cell kpi-feed">
-          <div className="kpi-label">{t('cumFeedKpi')}</div>
-          <div className="kpi-value">
-            {summary ? `${summary.cumulativeFeedBags} ${t('bagsShort')}` : '0'}
-          </div>
-          <div className="kpi-sub mono">
-            {summary ? `${summary.cumulativeFeedKg.toLocaleString()} ${t('kgShort')}` : '0 kg'}
-          </div>
-        </div>
-        <div className="kpi-cell kpi-mort">
-          <div className="kpi-label">{t('cumMortalityKpi')}</div>
-          <div className="kpi-value">{summary ? summary.cumulativeMortality : 0}</div>
-          <div className="kpi-sub mono">
-            {summary ? `${summary.cumulativeMortalityPct}%` : '0%'}
-          </div>
-        </div>
-        <div className="kpi-cell">
-          <div className="kpi-label">{t('remainingBirdsKpi')}</div>
-          <div className="kpi-value">
-            {summary ? summary.remainingBirds.toLocaleString() : selectedFlock.initialBirdCount.toLocaleString()}
-          </div>
-          <div className="kpi-sub mono">
-            / {selectedFlock.initialBirdCount.toLocaleString()}
-          </div>
-        </div>
-      </div>
 
       {/* 11-Column Paper Register Table */}
       <div className="table-scroll">

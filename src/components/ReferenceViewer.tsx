@@ -438,7 +438,7 @@ export const ReferenceViewer: React.FC<ReferenceViewerProps> = ({ onJumpToDate }
             type="button"
             onClick={() => {
               setSelectedFlockId(flock.id);
-              setActiveTab('dashboard');
+              setActiveTab('charts');
               close();
             }}
             style={{
@@ -456,7 +456,7 @@ export const ReferenceViewer: React.FC<ReferenceViewerProps> = ({ onJumpToDate }
               cursor: 'pointer',
             }}
           >
-            <span>{t('tabDashboard')}</span>
+            <span>{t('tabCharts')}</span>
             <ArrowUpRight size={15} />
           </button>
         </div>
@@ -503,7 +503,7 @@ export const ReferenceViewer: React.FC<ReferenceViewerProps> = ({ onJumpToDate }
               type="button"
               onClick={() => {
                 setSelectedFlockId(flock.id);
-                setActiveTab('dashboard');
+                setActiveTab('charts');
                 close();
               }}
               style={{
@@ -521,7 +521,7 @@ export const ReferenceViewer: React.FC<ReferenceViewerProps> = ({ onJumpToDate }
                 cursor: 'pointer',
               }}
             >
-              <span>{t('tabDashboard')}</span>
+              <span>{t('tabCharts')}</span>
               <ArrowUpRight size={14} />
             </button>
           </div>

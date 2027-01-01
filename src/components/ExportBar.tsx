@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  AlertCircle,
   ChevronDown,
   Download,
   ExternalLink,
@@ -15,6 +16,7 @@ import {
 import { buildAgeComparisonDataset } from '../lib/calculations';
 import {
   buildComparisonExportData,
+  buildFullFlockReportExportData,
   buildRegisterExportData,
   buildSingleLogExportData,
   buildWhatsAppComparisonText,
@@ -32,10 +34,12 @@ import type { ComputedDailyLog, Flock, FlockSummary } from '../types';
 export interface ExportBarProps {
   flockId?: string;
   logId?: string;
-  mode: 'register' | 'dashboard' | 'comparison' | 'single-log';
+  mode: 'register' | 'dashboard' | 'comparison' | 'single-log' | 'chart' | 'full-report';
   selectedFlockIds?: string[];
+  chartExportData?: SheetExportPayload | null;
   compact?: boolean;
   onDark?: boolean;
+  label?: string;
 }
 
 const FONT_MONO = "'Roboto Mono', monospace";
@@ -54,13 +58,21 @@ const EXPORT_KEYFRAMES = `
   }
 }
 .tpf-export-btn {
-  transition: transform ${SPRING_SPATIAL}, background-color ${SPRING_EFFECTS}, border-radius ${SPRING_SPATIAL}, box-shadow ${SPRING_EFFECTS};
+  transition: transform ${SPRING_SPATIAL}, background-color ${SPRING_EFFECTS}, box-shadow ${SPRING_EFFECTS};
+  -webkit-tap-highlight-color: transparent;
 }
 .tpf-export-btn:hover:not(:disabled) {
   transform: translateY(-1px);
 }
 .tpf-export-btn:active:not(:disabled) {
   transform: scale(0.95);
+}
+.tpf-export-btn:focus {
+  outline: none;
+}
+.tpf-export-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(13, 110, 82, 0.35);
 }
 @media (prefers-reduced-motion: reduce) {
   .tpf-export-btn, .tpf-export-popover {
@@ -93,8 +105,10 @@ export const ExportBar: React.FC<ExportBarProps> = ({
   logId,
   mode,
   selectedFlockIds,
+  chartExportData,
   compact = false,
   onDark = false,
+  label,
 }) => {
   const {
     flocks,
@@ -127,8 +141,8 @@ export const ExportBar: React.FC<ExportBarProps> = ({
   const computePopoverCoords = useCallback(() => {
     if (!triggerBtnRef.current || typeof window === 'undefined') return;
     const rect = triggerBtnRef.current.getBoundingClientRect();
-    const menuWidth = 232;
-    const estimatedHeight = 256;
+    const menuWidth = 264;
+    const estimatedHeight = 290;
     const spaceBelow = window.innerHeight - rect.bottom;
     const flipUp = spaceBelow < estimatedHeight && rect.top > estimatedHeight;
     const top = flipUp
@@ -209,6 +223,14 @@ export const ExportBar: React.FC<ExportBarProps> = ({
   };
 
   const buildPayload = (): { payload: SheetExportPayload; filenameBase: string } | null => {
+    if (mode === 'chart') {
+      if (!chartExportData) return null;
+      return {
+        payload: chartExportData,
+        filenameBase: `tayyib-chart-${new Date().toISOString().slice(0, 10)}`,
+      };
+    }
+
     if (mode === 'comparison') {
       const summaries = getComparisonSummaries();
       if (summaries.length === 0) return null;
@@ -232,6 +254,17 @@ export const ExportBar: React.FC<ExportBarProps> = ({
       };
     }
 
+    if (mode === 'full-report') {
+      if (!targetFlock) return null;
+      const computed = getComputedLogs(targetFlock.id);
+      const summary = getFlockSummary(targetFlock.id);
+      if (!summary) return null;
+      return {
+        payload: buildFullFlockReportExportData(targetFlock, computed, summary, settings, language),
+        filenameBase: `tayyib-${targetFlock.flockNumber.toLowerCase()}-full-report`,
+      };
+    }
+
     if (!targetFlock) return null;
     const computed = getComputedLogs(targetFlock.id);
     return {
@@ -239,6 +272,16 @@ export const ExportBar: React.FC<ExportBarProps> = ({
       filenameBase: `tayyib-${targetFlock.flockNumber.toLowerCase()}-${mode}`,
     };
   };
+
+  const builtPreview = buildPayload();
+  const hasDataRows = (() => {
+    if (!builtPreview) return false;
+    const p = builtPreview.payload;
+    if (p.sheets && p.sheets.length > 0) {
+      return p.sheets.some((s) => s.rows.length > 0);
+    }
+    return p.rows.length > 0;
+  })();
 
   const clearNotices = () => {
     setErrorMsg(null);
@@ -275,6 +318,11 @@ export const ExportBar: React.FC<ExportBarProps> = ({
     } else if (mode === 'single-log') {
       if (!targetFlock || !targetLog) return;
       text = buildWhatsAppDailyText(targetFlock, targetLog, settings, language);
+    } else if (mode === 'chart' && chartExportData) {
+      const previewLines = chartExportData.rows
+        .slice(-7)
+        .map((r) => `${r[0]}: ${r.slice(1).join(' | ')}`);
+      text = [`*${chartExportData.title}*`, ...previewLines].join('\n');
     } else {
       if (!targetFlock) return;
       const summary = getFlockSummary(targetFlock.id);
@@ -289,13 +337,17 @@ export const ExportBar: React.FC<ExportBarProps> = ({
     clearNotices();
     const built = buildPayload();
     if (!built) return;
-    exportToExcel(built.filenameBase, [
-      {
-        name: built.payload.sheetName || 'Ledger',
-        headers: built.payload.headers,
-        rows: built.payload.rows,
-      },
-    ]);
+    const sheetsToWrite =
+      built.payload.sheets && built.payload.sheets.length > 0
+        ? built.payload.sheets
+        : [
+            {
+              name: built.payload.sheetName || 'Ledger',
+              headers: built.payload.headers,
+              rows: built.payload.rows,
+            },
+          ];
+    exportToExcel(built.filenameBase, sheetsToWrite);
     if (compact) setMenuOpen(false);
   };
 
@@ -314,12 +366,24 @@ export const ExportBar: React.FC<ExportBarProps> = ({
     }
   };
 
-  const isDisabled =
-    mode === 'comparison'
-      ? getComparisonSummaries().length === 0
-      : mode === 'single-log'
-      ? !targetFlock || !targetLog
-      : !targetFlock;
+  const sheetsButtonLabel = (() => {
+    if (sheetsLoading) return t('exporting');
+    if (mode === 'chart' || mode === 'comparison') return t('sheetsDataAndChart');
+    if (mode === 'full-report') return t('sheetsFullReport');
+    if (mode === 'single-log') return t('sheetsThisLog');
+    return t('sheetsFullRegister');
+  })();
+
+  const compactTriggerLabel = (() => {
+    if (label) return label;
+    if (mode === 'chart') return t('exportThisChart');
+    if (mode === 'full-report') return t('exportFullReport');
+    if (mode === 'single-log') return t('exportLogMenu');
+    if (mode === 'register') return t('exportFullRegister');
+    return t('exportLogMenu');
+  })();
+
+  const isDisabled = !builtPreview || !hasDataRows;
 
   const getPillStyle = (id: string, primary = false): React.CSSProperties => {
     const hovered = hoveredBtn === id && !isDisabled;
@@ -329,16 +393,14 @@ export const ExportBar: React.FC<ExportBarProps> = ({
         backgroundColor: sheetsLoading ? '#E5EBE7' : hovered ? '#D1FAE5' : '#ECFDF5',
         border: '1px solid #A7F3D0',
         color: '#065F46',
-        borderRadius: hovered ? 12 : 9999,
-        opacity: isDisabled ? 0.45 : 1,
+        opacity: isDisabled ? 0.5 : 1,
       };
     }
     return {
       ...pillButtonBase,
       backgroundColor: hovered ? '#F4F5F0' : '#FFFFFF',
       borderColor: hovered ? '#CBD2C9' : '#E2E5DF',
-      borderRadius: hovered ? 12 : 9999,
-      opacity: isDisabled ? 0.45 : 1,
+      opacity: isDisabled ? 0.5 : 1,
     };
   };
 
@@ -482,7 +544,7 @@ export const ExportBar: React.FC<ExportBarProps> = ({
       borderRadius: 12,
       backgroundColor: 'transparent',
       color: '#181D1A',
-      fontSize: 13,
+      fontSize: 12.5,
       fontWeight: 500,
       cursor: 'pointer',
       textAlign: 'start',
@@ -517,7 +579,6 @@ export const ExportBar: React.FC<ExportBarProps> = ({
           ref={triggerBtnRef}
           type="button"
           className="tpf-export-btn"
-          disabled={isDisabled}
           onClick={(e) => {
             e.stopPropagation();
             if (!menuOpen) computePopoverCoords();
@@ -525,7 +586,7 @@ export const ExportBar: React.FC<ExportBarProps> = ({
           }}
           aria-expanded={menuOpen}
           aria-haspopup="menu"
-          title={t('exportThisLog')}
+          title={compactTriggerLabel}
           style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -533,18 +594,17 @@ export const ExportBar: React.FC<ExportBarProps> = ({
             padding: '0 13px',
             height: 34,
             border: onDark ? '1px solid rgba(255,255,255,0.22)' : '1px solid #E2E5DF',
-            borderRadius: menuOpen ? 10 : 9999,
+            borderRadius: 9999,
             backgroundColor: triggerBg,
             color: triggerColor,
             fontSize: 12,
             fontWeight: 600,
-            cursor: isDisabled ? 'not-allowed' : 'pointer',
-            opacity: isDisabled ? 0.45 : 1,
+            cursor: 'pointer',
             whiteSpace: 'nowrap',
           }}
         >
           <Download size={13} strokeWidth={2.2} />
-          <span>{t('exportLogMenu')}</span>
+          <span>{compactTriggerLabel}</span>
           <ChevronDown
             size={13}
             strokeWidth={2.2}
@@ -569,7 +629,7 @@ export const ExportBar: React.FC<ExportBarProps> = ({
                 top: popoverCoords.top,
                 left: popoverCoords.left,
                 zIndex: 9999,
-                width: 232,
+                width: 264,
                 padding: 8,
                 backgroundColor: '#FFFFFF',
                 border: '1px solid #E2E5DF',
@@ -581,7 +641,7 @@ export const ExportBar: React.FC<ExportBarProps> = ({
                 animation: 'tpfMenuPop 200ms cubic-bezier(0.34, 1.45, 0.64, 1)',
               }}
             >
-              {targetLog && (
+              {targetLog && mode === 'single-log' && (
                 <div
                   style={{
                     padding: '4px 10px 6px',
@@ -597,12 +657,32 @@ export const ExportBar: React.FC<ExportBarProps> = ({
                 </div>
               )}
 
+              {!hasDataRows && (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: 6,
+                    padding: '8px 10px',
+                    borderRadius: 10,
+                    backgroundColor: '#FFFBEB',
+                    color: '#92400E',
+                    fontSize: 11.5,
+                    lineHeight: 1.4,
+                    marginBottom: 4,
+                  }}
+                >
+                  <AlertCircle size={14} style={{ flexShrink: 0, marginTop: 1 }} />
+                  <span>{t('exportMinLogsHint')}</span>
+                </div>
+              )}
+
               <button
                 type="button"
                 role="menuitem"
                 className="tpf-export-btn"
                 onClick={handleGoogleSheets}
-                disabled={sheetsLoading}
+                disabled={isDisabled || sheetsLoading}
                 onMouseEnter={() => setHoveredBtn('c-sheets')}
                 onMouseLeave={() => setHoveredBtn(null)}
                 style={{
@@ -610,10 +690,14 @@ export const ExportBar: React.FC<ExportBarProps> = ({
                   backgroundColor: hoveredBtn === 'c-sheets' ? '#D1FAE5' : '#ECFDF5',
                   color: '#065F46',
                   fontWeight: 600,
+                  opacity: isDisabled ? 0.45 : 1,
+                  cursor: isDisabled ? 'not-allowed' : 'pointer',
                 }}
               >
                 <FileSpreadsheet size={15} strokeWidth={2} />
-                <span>{sheetsLoading ? t('exporting') : t('exportGoogleSheets')}</span>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {sheetsButtonLabel}
+                </span>
               </button>
 
               <button
@@ -621,11 +705,13 @@ export const ExportBar: React.FC<ExportBarProps> = ({
                 role="menuitem"
                 className="tpf-export-btn"
                 onClick={handleWhatsApp}
+                disabled={isDisabled}
                 onMouseEnter={() => setHoveredBtn('c-wa')}
                 onMouseLeave={() => setHoveredBtn(null)}
                 style={{
                   ...menuItemStyle,
                   backgroundColor: hoveredBtn === 'c-wa' ? '#F4F5F0' : 'transparent',
+                  opacity: isDisabled ? 0.45 : 1,
                 }}
               >
                 <MessageSquare size={15} strokeWidth={2} style={{ color: '#059669' }} />
@@ -637,11 +723,13 @@ export const ExportBar: React.FC<ExportBarProps> = ({
                 role="menuitem"
                 className="tpf-export-btn"
                 onClick={handleExcel}
+                disabled={isDisabled}
                 onMouseEnter={() => setHoveredBtn('c-xlsx')}
                 onMouseLeave={() => setHoveredBtn(null)}
                 style={{
                   ...menuItemStyle,
                   backgroundColor: hoveredBtn === 'c-xlsx' ? '#F4F5F0' : 'transparent',
+                  opacity: isDisabled ? 0.45 : 1,
                 }}
               >
                 <Table size={15} strokeWidth={2} style={{ color: '#D97706' }} />
@@ -653,11 +741,13 @@ export const ExportBar: React.FC<ExportBarProps> = ({
                 role="menuitem"
                 className="tpf-export-btn"
                 onClick={handleCsv}
+                disabled={isDisabled}
                 onMouseEnter={() => setHoveredBtn('c-csv')}
                 onMouseLeave={() => setHoveredBtn(null)}
                 style={{
                   ...menuItemStyle,
                   backgroundColor: hoveredBtn === 'c-csv' ? '#F4F5F0' : 'transparent',
+                  opacity: isDisabled ? 0.45 : 1,
                 }}
               >
                 <FileDown size={15} strokeWidth={2} style={{ color: '#4B5563' }} />
@@ -747,7 +837,7 @@ export const ExportBar: React.FC<ExportBarProps> = ({
           style={getPillStyle('sheets', true)}
         >
           <FileSpreadsheet size={14} strokeWidth={2} />
-          <span>{sheetsLoading ? t('exporting') : t('exportGoogleSheets')}</span>
+          <span>{sheetsButtonLabel}</span>
         </button>
 
         <button
@@ -799,13 +889,32 @@ export const ExportBar: React.FC<ExportBarProps> = ({
             ...pillButtonBase,
             backgroundColor: hoveredBtn === 'print' ? '#F4F5F0' : '#FFFFFF',
             borderColor: hoveredBtn === 'print' ? '#CBD2C9' : '#E2E5DF',
-            borderRadius: hoveredBtn === 'print' ? 12 : 9999,
           }}
         >
           <Printer size={14} strokeWidth={2} style={{ color: '#4B5563' }} />
           <span>{t('exportPrint')}</span>
         </button>
       </div>
+
+      {!hasDataRows && (
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            fontSize: 12,
+            color: '#92400E',
+            backgroundColor: '#FFFBEB',
+            border: '1px solid #FDE68A',
+            borderRadius: 10,
+            padding: '6px 10px',
+            alignSelf: 'flex-start',
+          }}
+        >
+          <AlertCircle size={13} />
+          <span>{t('exportMinLogsHint')}</span>
+        </div>
+      )}
 
       {noticesBlock}
     </div>

@@ -6,7 +6,6 @@ import {
   Settings,
   Sprout,
   UserCheck,
-  UserPlus,
 } from 'lucide-react';
 import { useFarmStore } from '../lib/store';
 import type { FirebaseWebConfig } from '../types';
@@ -209,16 +208,6 @@ export const AuthGate: React.FC = () => {
                   >
                     <UserCheck size={17} />
                     <span>{t('continueDemoSupervisor')}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className="btn btn-tonal"
-                    onClick={() => signInDemoUser('new-employee', preferredName.trim() || undefined)}
-                    style={{ width: '100%' }}
-                  >
-                    <UserPlus size={17} />
-                    <span>{t('continueDemoNewUser')}</span>
                   </button>
 
                   <button

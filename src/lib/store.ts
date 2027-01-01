@@ -96,8 +96,9 @@ export function stripUndefined<T>(value: T): T {
   return value;
 }
 
-export function determineInitialEntryStatus(user: Pick<UserProfile, 'permitted'>): EntryStatus {
-  return user.permitted ? 'approved' : 'queued';
+export function determineInitialEntryStatus(_user?: Pick<UserProfile, 'permitted'>): EntryStatus {
+  // All authenticated farm users publish daily logs directly without an approval queue.
+  return 'approved';
 }
 
 export function applyUserPermit(
@@ -583,7 +584,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         displayName: preservedDisplayName,
         email: fbUser.email || remoteProfile?.email || existing?.email || '',
         photoURL: fbUser.photoURL || remoteProfile?.photoURL || existing?.photoURL,
-        permitted: remoteProfile?.permitted ?? existing?.permitted ?? false,
+        permitted: remoteProfile?.permitted ?? existing?.permitted ?? true,
         permittedAt: remoteProfile?.permittedAt ?? existing?.permittedAt,
         permittedBy: remoteProfile?.permittedBy ?? existing?.permittedBy,
         isAdmin: remoteProfile?.isAdmin ?? existing?.isAdmin,
@@ -778,7 +779,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         'Employee',
       email: user.email || remoteProfile?.email || existing?.email || '',
       photoURL: user.photoURL || remoteProfile?.photoURL || existing?.photoURL,
-      permitted: remoteProfile?.permitted ?? existing?.permitted ?? false,
+      permitted: remoteProfile?.permitted ?? existing?.permitted ?? true,
       permittedAt: remoteProfile?.permittedAt ?? existing?.permittedAt,
       permittedBy: remoteProfile?.permittedBy ?? existing?.permittedBy,
       isAdmin: remoteProfile?.isAdmin ?? existing?.isAdmin,
@@ -837,12 +838,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       } else {
         const existingNew = users.find((u) => u.uid === 'user-new-staff');
         profile = existingNew
-          ? { ...existingNew, displayName: trimmedCustom || existingNew.displayName, lastSeenAt: now }
+          ? {
+              ...existingNew,
+              permitted: true,
+              displayName: trimmedCustom || existingNew.displayName,
+              lastSeenAt: now,
+            }
           : {
               uid: 'user-new-staff',
-              displayName: trimmedCustom || 'Bilal (New Shed Staff)',
+              displayName: trimmedCustom || 'Bilal (Shed Staff)',
               email: 'bilal@tayyibpoultry.pk',
-              permitted: false,
+              permitted: true,
               createdAt: now,
               lastSeenAt: now,
             };
@@ -928,15 +934,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setIsAdminMode(false);
   }, []);
 
-  const queuedLogs = useMemo(
-    () =>
-      logs
-        .filter((l) => l.entryStatus === 'queued')
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-    [logs]
-  );
-
-  const pendingQueueCount = queuedLogs.length;
+  const queuedLogs: DailyLog[] = useMemo(() => [], []);
+  const pendingQueueCount = 0;
 
   const getComputedLogs = useCallback(
     (flockId: string): ComputedDailyLog[] => {

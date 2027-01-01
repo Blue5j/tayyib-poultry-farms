@@ -13,11 +13,45 @@ import { computeFlockLogs, computeFlockSummary, getTodayIso, roundTo } from './c
 import { isFirebaseConfigured, requestGoogleSheetsAccessToken } from './firebase';
 import { getHealthTagLabel } from './i18n';
 
+export interface NativeSheetChartSpec {
+  title: string;
+  sheetName: string;
+  targetSheetName?: string;
+  chartType: 'LINE' | 'COLUMN' | 'COMBO';
+  xAxisTitle: string;
+  yAxisTitle: string;
+  headerRowIndex?: number;
+  rowCount: number; // total rows including header
+  domainColumnIndex?: number;
+  seriesColumnIndices: number[];
+  anchorRowIndex?: number;
+  anchorColumnIndex?: number;
+}
+
+export interface SheetTabPayload {
+  name: string;
+  headers: string[];
+  rows: Array<Array<string | number>>;
+}
+
 export interface SheetExportPayload {
   title: string;
   sheetName?: string;
   headers: string[];
   rows: Array<Array<string | number>>;
+  sheets?: SheetTabPayload[];
+  charts?: NativeSheetChartSpec[];
+}
+
+function sanitizeSheetTabName(name: string, fallback = 'Sheet1'): string {
+  const cleaned = name.replace(/[\\/?*[\]:]/g, ' ').trim();
+  return (cleaned || fallback).slice(0, 31);
+}
+
+function sanitizeCellValue(val: unknown): string | number {
+  if (val === null || val === undefined) return '';
+  if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+  return String(val);
 }
 
 export function buildRegisterExportData(
@@ -66,28 +100,62 @@ export function buildRegisterExportData(
           'Remarks',
         ];
 
-  const rows = computedLogs.map((row) => [
-    row.date,
-    row.flockAgeDay,
-    row.dayFeedBags,
-    row.nightFeedBags,
-    row.dailyFeedBags,
-    row.dailyFeedKg,
-    row.cumulativeFeedBags,
-    row.cumulativeFeedKg,
-    row.dayMortality === null ? '' : row.dayMortality,
-    row.nightMortality === null ? '' : row.nightMortality,
-    row.dailyMortality24h,
-    row.cumulativeMortality,
-    row.remainingBirds,
-    row.cumulativeMortalityPct,
-    row.healthTags.map((tg) => getHealthTagLabel(tg, lang)).join(', '),
-    row.remarks,
-  ]);
+  const rows: Array<Array<string | number>> = [];
+
+  const openingFeed = Math.max(0, flock.openingFeedBags ?? 0);
+  const openingMort = Math.max(0, Math.floor(flock.openingMortality ?? 0));
+  if (openingFeed > 0 || openingMort > 0) {
+    const bagKg = settings.feedBagWeightKg || flock.bagWeightKg || 50;
+    const openingKg = roundTo(openingFeed * bagKg, 2);
+    const openingRem = flock.initialBirdCount - openingMort;
+    const openingMortPct =
+      flock.initialBirdCount > 0 ? roundTo((openingMort / flock.initialBirdCount) * 100, 3) : 0;
+    rows.push([
+      flock.openingAsOfDate || flock.placementDate,
+      0,
+      0,
+      0,
+      0,
+      0,
+      openingFeed,
+      openingKg,
+      0,
+      0,
+      0,
+      openingMort,
+      openingRem,
+      openingMortPct,
+      lang === 'ur' ? 'ابتدائی مجموعی اندراج' : 'Opening Lump Sum',
+      lang === 'ur'
+        ? 'ڈیجیٹل لاگز سے پہلے کا ریکارڈ'
+        : 'Prior feed & mortality lump sum before digital logs',
+    ]);
+  }
+
+  for (const row of computedLogs) {
+    rows.push([
+      row.date,
+      row.flockAgeDay,
+      row.dayFeedBags,
+      row.nightFeedBags,
+      row.dailyFeedBags,
+      row.dailyFeedKg,
+      row.cumulativeFeedBags,
+      row.cumulativeFeedKg,
+      row.dayMortality === null ? '' : row.dayMortality,
+      row.nightMortality === null ? '' : row.nightMortality,
+      row.dailyMortality24h,
+      row.cumulativeMortality,
+      row.remainingBirds,
+      row.cumulativeMortalityPct,
+      row.healthTags.map((tg) => getHealthTagLabel(tg, lang)).join(', '),
+      row.remarks,
+    ]);
+  }
 
   return {
     title: `Tayyib Poultry Farms — ${flock.flockNumber} (${flock.shedName}) Register`,
-    sheetName: flock.flockNumber.slice(0, 31),
+    sheetName: sanitizeSheetTabName(flock.flockNumber, 'Register'),
     headers,
     rows,
   };
@@ -110,7 +178,7 @@ export function buildSingleLogExportData(
 
 export function buildComparisonExportData(
   summaries: FlockSummary[],
-  _points: ComparisonPoint[],
+  points: ComparisonPoint[],
   lang: Language
 ): SheetExportPayload {
   const headers =
@@ -159,25 +227,226 @@ export function buildComparisonExportData(
     s.remainingBirds,
   ]);
 
+  const sheets: SheetTabPayload[] = [{ name: 'Flock Comparison', headers, rows }];
+  const charts: NativeSheetChartSpec[] = [];
+
+  if (points.length > 0 && summaries.length > 0) {
+    const ageHeaders = [
+      lang === 'ur' ? 'دن' : 'Age Day',
+      ...summaries.map((s) => `${s.flock.flockNumber} Feed/Bird (kg)`),
+    ];
+    const ageRows = points.map((pt) => [
+      pt.day,
+      ...summaries.map((s) => pt.flocks[s.flock.id]?.feedPerBirdKg ?? ''),
+    ]);
+    sheets.push({ name: 'Age Comparison', headers: ageHeaders, rows: ageRows });
+    if (ageRows.length >= 2) {
+      charts.push({
+        title: 'Flock Comparison — Feed / Bird (kg) by Age',
+        sheetName: 'Age Comparison',
+        chartType: 'LINE',
+        xAxisTitle: 'Flock Age (Day)',
+        yAxisTitle: 'Feed / Bird (kg)',
+        rowCount: ageRows.length + 1,
+        domainColumnIndex: 0,
+        seriesColumnIndices: summaries.map((_, idx) => idx + 1),
+        anchorRowIndex: 1,
+        anchorColumnIndex: summaries.length + 2,
+      });
+    }
+  }
+
   return {
     title: 'Tayyib Poultry Farms — Flock Comparison Summary',
     sheetName: 'Flock Comparison',
     headers,
     rows,
+    sheets,
+    charts,
   };
 }
 
 /**
- * Direct Google Sheets export using Google Sheets API v4.
- * Uses the signed-in user's Google OAuth access token (or requests incremental OAuth popup).
+ * Build export payload for a single interactive chart (data + native Google Sheets chart).
+ */
+export function buildSingleChartExportData(params: {
+  title: string;
+  metricLabel: string;
+  xAxisLabel: string;
+  seriesLabels: string[];
+  rows: Array<Array<string | number>>;
+  chartType?: 'LINE' | 'COLUMN' | 'COMBO';
+  sheetName?: string;
+}): SheetExportPayload {
+  const sheetName = sanitizeSheetTabName(params.sheetName || 'Chart Data', 'Chart Data');
+  const headers = [params.xAxisLabel, ...params.seriesLabels];
+  const chartType = params.chartType ?? 'LINE';
+  const charts: NativeSheetChartSpec[] =
+    params.rows.length >= 2 && params.seriesLabels.length > 0
+      ? [
+          {
+            title: params.title,
+            sheetName,
+            chartType,
+            xAxisTitle: params.xAxisLabel,
+            yAxisTitle: params.metricLabel,
+            rowCount: params.rows.length + 1,
+            domainColumnIndex: 0,
+            seriesColumnIndices: params.seriesLabels.map((_, idx) => idx + 1),
+            anchorRowIndex: 1,
+            anchorColumnIndex: headers.length + 1,
+          },
+        ]
+      : [];
+
+  return {
+    title: `Tayyib Poultry Farms — ${params.title}`,
+    sheetName,
+    headers,
+    rows: params.rows,
+    sheets: [{ name: sheetName, headers, rows: params.rows }],
+    charts,
+  };
+}
+
+/**
+ * Build a full multi-tab flock report (Summary + Daily Register + Chart Data + Native Feed & Mortality Charts).
+ */
+export function buildFullFlockReportExportData(
+  flock: Flock,
+  computedLogs: ComputedDailyLog[],
+  summary: FlockSummary,
+  settings: FarmSettings,
+  lang: Language
+): SheetExportPayload {
+  const register = buildRegisterExportData(flock, computedLogs, settings, lang);
+  const survivalPct =
+    flock.initialBirdCount > 0
+      ? roundTo((summary.remainingBirds / flock.initialBirdCount) * 100, 2)
+      : 100;
+
+  const summaryHeaders = lang === 'ur' ? ['تفصیل', 'قدر'] : ['Metric', 'Value'];
+  const summaryRows: Array<Array<string | number>> = [
+    ['Farm', settings.farmName],
+    ['Flock Number', flock.flockNumber],
+    ['Shed', flock.shedName],
+    ['Breed', flock.breed],
+    ['DOC Supplier', flock.docSupplier],
+    ['Supervisor', flock.supervisorName],
+    ['Placement Date', flock.placementDate],
+    ['Status', flock.status],
+    ['Birds Placed', flock.initialBirdCount],
+    ['Logged Days', summary.loggedDays],
+    ['Cumulative Feed (Bags)', summary.cumulativeFeedBags],
+    ['Cumulative Feed (kg)', summary.cumulativeFeedKg],
+    ['Feed / Bird (kg)', summary.feedPerBirdKg],
+    ['Cumulative Mortality (Birds)', summary.cumulativeMortality],
+    ['Cumulative Mortality (%)', summary.cumulativeMortalityPct],
+    ['Remaining Birds', summary.remainingBirds],
+    ['Survival (%)', survivalPct],
+    ['Missing Log Dates', summary.missingDates.length],
+  ];
+
+  const chartHeaders = [
+    'Day',
+    'Date',
+    '24h Feed (Bags)',
+    'Cum. Feed (Bags)',
+    '24h Mortality',
+    'Cum. Mortality',
+    'Remaining Birds',
+  ];
+  const chartRows: Array<Array<string | number>> = computedLogs.map((r) => [
+    r.flockAgeDay,
+    r.date,
+    r.dailyFeedBags,
+    r.cumulativeFeedBags,
+    r.dailyMortality24h,
+    r.cumulativeMortality,
+    r.remainingBirds,
+  ]);
+
+  const sheets: SheetTabPayload[] = [
+    { name: 'Summary', headers: summaryHeaders, rows: summaryRows },
+    { name: 'Daily Register', headers: register.headers, rows: register.rows },
+    { name: 'Charts', headers: chartHeaders, rows: chartRows },
+  ];
+
+  const charts: NativeSheetChartSpec[] = [];
+  if (chartRows.length >= 2) {
+    charts.push(
+      {
+        title: `${flock.flockNumber} — Feed Consumption (Bags)`,
+        sheetName: 'Charts',
+        chartType: 'COMBO',
+        xAxisTitle: 'Flock Age (Day)',
+        yAxisTitle: 'Feed (Bags)',
+        rowCount: chartRows.length + 1,
+        domainColumnIndex: 0,
+        seriesColumnIndices: [2, 3],
+        anchorRowIndex: 1,
+        anchorColumnIndex: 8,
+      },
+      {
+        title: `${flock.flockNumber} — Mortality (Birds)`,
+        sheetName: 'Charts',
+        chartType: 'COMBO',
+        xAxisTitle: 'Flock Age (Day)',
+        yAxisTitle: 'Mortality (Birds)',
+        rowCount: chartRows.length + 1,
+        domainColumnIndex: 0,
+        seriesColumnIndices: [4, 5],
+        anchorRowIndex: 20,
+        anchorColumnIndex: 8,
+      }
+    );
+  }
+
+  return {
+    title: `Tayyib Poultry Farms — ${flock.flockNumber} Full Flock Report`,
+    sheetName: 'Daily Register',
+    headers: register.headers,
+    rows: register.rows,
+    sheets,
+    charts,
+  };
+}
+
+/**
+ * Direct Google Sheets export using the reliable 3-step Google Sheets API v4 flow:
+ * 1. Validate minimum data (>= 1 data row across tabs).
+ * 2. Create spreadsheet & tabs.
+ * 3. Write values via values:batchUpdate (USER_ENTERED).
+ * 4. Style headers, auto-resize columns, and embed native Google Sheets charts via :batchUpdate.
  */
 export async function exportToGoogleSheets(params: {
   payload: SheetExportPayload;
   accessToken: string | null;
   onTokenRefreshed?: (token: string) => void;
 }): Promise<{ spreadsheetUrl: string; spreadsheetId: string }> {
-  let token = params.accessToken;
+  const tabs: SheetTabPayload[] =
+    params.payload.sheets && params.payload.sheets.length > 0
+      ? params.payload.sheets.map((t, i) => ({
+          name: sanitizeSheetTabName(t.name, `Sheet ${i + 1}`),
+          headers: t.headers,
+          rows: t.rows,
+        }))
+      : [
+          {
+            name: sanitizeSheetTabName(params.payload.sheetName || 'Ledger', 'Ledger'),
+            headers: params.payload.headers,
+            rows: params.payload.rows,
+          },
+        ];
 
+  const totalDataRows = tabs.reduce((sum, tab) => sum + tab.rows.length, 0);
+  if (totalDataRows === 0) {
+    throw new Error(
+      'No daily logs to export yet. Add at least 1 daily log first (2+ logs recommended for charts).'
+    );
+  }
+
+  let token = params.accessToken;
   if (!token) {
     if (!isFirebaseConfigured()) {
       throw new Error(
@@ -188,68 +457,208 @@ export async function exportToGoogleSheets(params: {
     params.onTokenRefreshed?.(token);
   }
 
-  const createSheet = async (bearer: string) => {
-    const rowData = [
-      {
-        values: params.payload.headers.map((h) => ({
-          userEnteredValue: { stringValue: String(h) },
-          userEnteredFormat: {
-            textFormat: { bold: true },
-            backgroundColor: { red: 0.94, green: 0.93, blue: 0.9 },
-          },
-        })),
-      },
-      ...params.payload.rows.map((r) => ({
-        values: r.map((cell) =>
-          typeof cell === 'number'
-            ? { userEnteredValue: { numberValue: cell } }
-            : { userEnteredValue: { stringValue: String(cell) } }
-        ),
-      })),
-    ];
-
-    return fetch('https://sheets.googleapis.com/v4/spreadsheets', {
+  const authedFetch = async (url: string, body: unknown, bearer: string) =>
+    fetch(url, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${bearer}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        properties: { title: params.payload.title },
-        sheets: [
-          {
-            properties: {
-              title: params.payload.sheetName || 'Ledger',
-              gridProperties: { frozenRowCount: 1 },
-            },
-            data: [{ startRow: 0, startColumn: 0, rowData }],
-          },
-        ],
-      }),
+      body: JSON.stringify(body),
     });
+
+  // Step 1: Create spreadsheet and empty tabs
+  const createBody = {
+    properties: { title: params.payload.title },
+    sheets: tabs.map((tab, idx) => ({
+      properties: {
+        sheetId: idx + 1,
+        title: tab.name,
+        gridProperties: { frozenRowCount: 1 },
+      },
+    })),
   };
 
-  let res = await createSheet(token);
-  if (res.status === 401 && isFirebaseConfigured()) {
+  let createRes = await authedFetch('https://sheets.googleapis.com/v4/spreadsheets', createBody, token);
+  if (createRes.status === 401 && isFirebaseConfigured()) {
     token = await requestGoogleSheetsAccessToken();
     params.onTokenRefreshed?.(token);
-    res = await createSheet(token);
+    createRes = await authedFetch('https://sheets.googleapis.com/v4/spreadsheets', createBody, token);
   }
 
-  if (!res.ok) {
-    const errBody = await res.text().catch(() => '');
+  if (!createRes.ok) {
+    const errBody = await createRes.text().catch(() => '');
     throw new Error(
-      `Google Sheets API error (${res.status}). Ensure Google Sheets API is enabled in your Google Cloud project. ${errBody.slice(0, 140)}`
+      `Google Sheets API error (${createRes.status}). Ensure Google Sheets API is enabled in your Google Cloud project. ${errBody.slice(0, 140)}`
     );
   }
 
-  const json = (await res.json()) as { spreadsheetUrl: string; spreadsheetId: string };
-  if (typeof window !== 'undefined' && json.spreadsheetUrl) {
-    window.open(json.spreadsheetUrl, '_blank', 'noopener,noreferrer');
+  const created = (await createRes.json()) as {
+    spreadsheetUrl: string;
+    spreadsheetId: string;
+    sheets?: Array<{ properties?: { sheetId?: number; title?: string } }>;
+  };
+
+  const sheetIdByName = new Map<string, number>();
+  (created.sheets ?? []).forEach((s, idx) => {
+    const title = s.properties?.title ?? tabs[idx]?.name ?? `Sheet ${idx + 1}`;
+    const sid = s.properties?.sheetId ?? idx + 1;
+    sheetIdByName.set(title, sid);
+  });
+
+  // Step 2: Populate every tab's header + data rows via values:batchUpdate
+  const valueData = tabs.map((tab) => ({
+    range: `'${tab.name.replace(/'/g, "''")}'!A1`,
+    majorDimension: 'ROWS',
+    values: [
+      tab.headers.map((h) => sanitizeCellValue(h)),
+      ...tab.rows.map((r) => r.map((cell) => sanitizeCellValue(cell))),
+    ],
+  }));
+
+  const valuesRes = await authedFetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${created.spreadsheetId}/values:batchUpdate`,
+    {
+      valueInputOption: 'USER_ENTERED',
+      data: valueData,
+    },
+    token
+  );
+  if (!valuesRes.ok) {
+    const errBody = await valuesRes.text().catch(() => '');
+    throw new Error(`Failed to write rows to Google Sheet (${valuesRes.status}): ${errBody.slice(0, 140)}`);
+  }
+
+  // Step 3: Style header rows, auto-resize columns, and embed native Google Sheets charts
+  const requests: Array<Record<string, unknown>> = [];
+
+  tabs.forEach((tab, idx) => {
+    const sheetId = sheetIdByName.get(tab.name) ?? idx + 1;
+    requests.push(
+      {
+        repeatCell: {
+          range: {
+            sheetId,
+            startRowIndex: 0,
+            endRowIndex: 1,
+            startColumnIndex: 0,
+            endColumnIndex: Math.max(1, tab.headers.length),
+          },
+          cell: {
+            userEnteredFormat: {
+              backgroundColor: { red: 0.91, green: 0.94, blue: 0.92 },
+              textFormat: { bold: true },
+            },
+          },
+          fields: 'userEnteredFormat(backgroundColor,textFormat)',
+        },
+      },
+      {
+        autoResizeDimensions: {
+          dimensions: {
+            sheetId,
+            dimension: 'COLUMNS',
+            startIndex: 0,
+            endIndex: Math.max(1, tab.headers.length),
+          },
+        },
+      }
+    );
+  });
+
+  for (const chart of params.payload.charts ?? []) {
+    if (chart.rowCount < 2 || chart.seriesColumnIndices.length === 0) continue;
+    const dataSheetName = sanitizeSheetTabName(chart.sheetName, tabs[0].name);
+    const dataSheetId = sheetIdByName.get(dataSheetName) ?? sheetIdByName.get(tabs[0].name) ?? 1;
+    const targetSheetId = chart.targetSheetName
+      ? sheetIdByName.get(sanitizeSheetTabName(chart.targetSheetName, dataSheetName)) ?? dataSheetId
+      : dataSheetId;
+    const startRow = chart.headerRowIndex ?? 0;
+    const domainCol = chart.domainColumnIndex ?? 0;
+
+    requests.push({
+      addChart: {
+        chart: {
+          spec: {
+            title: chart.title,
+            basicChart: {
+              chartType: chart.chartType,
+              legendPosition: 'BOTTOM_LEGEND',
+              headerCount: 1,
+              axis: [
+                { position: 'BOTTOM_AXIS', title: chart.xAxisTitle },
+                { position: 'LEFT_AXIS', title: chart.yAxisTitle },
+              ],
+              domains: [
+                {
+                  domain: {
+                    sourceRange: {
+                      sources: [
+                        {
+                          sheetId: dataSheetId,
+                          startRowIndex: startRow,
+                          endRowIndex: startRow + chart.rowCount,
+                          startColumnIndex: domainCol,
+                          endColumnIndex: domainCol + 1,
+                        },
+                      ],
+                    },
+                  },
+                },
+              ],
+              series: chart.seriesColumnIndices.map((colIdx, sIdx) => ({
+                series: {
+                  sourceRange: {
+                    sources: [
+                      {
+                        sheetId: dataSheetId,
+                        startRowIndex: startRow,
+                        endRowIndex: startRow + chart.rowCount,
+                        startColumnIndex: colIdx,
+                        endColumnIndex: colIdx + 1,
+                      },
+                    ],
+                  },
+                },
+                targetAxis: 'LEFT_AXIS',
+                ...(chart.chartType === 'COMBO'
+                  ? { type: sIdx === 0 ? 'COLUMN' : 'LINE' }
+                  : {}),
+              })),
+            },
+          },
+          position: {
+            overlayPosition: {
+              anchorCell: {
+                sheetId: targetSheetId,
+                rowIndex: chart.anchorRowIndex ?? 1,
+                columnIndex: chart.anchorColumnIndex ?? 8,
+              },
+              widthPixels: 620,
+              heightPixels: 360,
+            },
+          },
+        },
+      },
+    });
+  }
+
+  if (requests.length > 0) {
+    await authedFetch(
+      `https://sheets.googleapis.com/v4/spreadsheets/${created.spreadsheetId}:batchUpdate`,
+      { requests },
+      token
+    ).catch((err) => {
+      console.error('[Google Sheets Formatting/Chart Warning]:', err);
+    });
+  }
+
+  if (typeof window !== 'undefined' && created.spreadsheetUrl) {
+    window.open(created.spreadsheetUrl, '_blank', 'noopener,noreferrer');
   }
   return {
-    spreadsheetUrl: json.spreadsheetUrl,
-    spreadsheetId: json.spreadsheetId,
+    spreadsheetUrl: created.spreadsheetUrl,
+    spreadsheetId: created.spreadsheetId,
   };
 }
 

@@ -75,7 +75,7 @@ describe('SRS Section 19 — Clean Start, Session Persistence, Queue, Permit, Ad
     expect(verifyAdminPassword('muhammad1numan1ahsa')).toBe(false);
   });
 
-  it('Pure Queue & Permit helpers: unpermitted user -> queued; after permit -> approved + permitted=true -> subsequent logs approved', () => {
+  it('First-Log Queue Removed: determineInitialEntryStatus always returns approved for any user', () => {
     const newUser: UserProfile = {
       uid: 'user-bilal',
       displayName: 'Bilal',
@@ -95,9 +95,11 @@ describe('SRS Section 19 — Clean Start, Session Persistence, Queue, Permit, Ad
       lastSeenAt: '2026-03-10T08:00:00.000Z',
     };
 
-    expect(determineInitialEntryStatus(newUser)).toBe('queued');
+    // Queue is completely removed: even a fresh user saves directly as approved
+    expect(determineInitialEntryStatus(newUser)).toBe('approved');
 
-    const queuedLog: DailyLog = {
+    // Legacy applyUserPermit helper remains safe if called
+    const legacyQueuedLog: DailyLog = {
       id: 'flk-2026-04_2026-03-10',
       flockId: 'flk-2026-04',
       shedId: 'shed-1',
@@ -120,26 +122,16 @@ describe('SRS Section 19 — Clean Start, Session Persistence, Queue, Permit, Ad
 
     const result = applyUserPermit(
       [adminUser, newUser],
-      [queuedLog],
+      [legacyQueuedLog],
       newUser.uid,
       adminUser,
       '2026-03-10T19:00:00.000Z'
     );
-
-    expect(result.approvedLogIds).toEqual([queuedLog.id]);
-    const updatedUser = result.users.find((u) => u.uid === newUser.uid)!;
-    expect(updatedUser.permitted).toBe(true);
-    expect(updatedUser.permittedBy).toBe('Numan');
-    expect(updatedUser.permittedAt).toBe('2026-03-10T19:00:00.000Z');
-
-    const updatedLog = result.logs.find((l) => l.id === queuedLog.id)!;
-    expect(updatedLog.entryStatus).toBe('approved');
-    expect(updatedLog.approvedByUid).toBe(adminUser.uid);
-
-    expect(determineInitialEntryStatus(updatedUser)).toBe('approved');
+    expect(result.approvedLogIds).toEqual([legacyQueuedLog.id]);
+    expect(result.logs[0].entryStatus).toBe('approved');
   });
 
-  it('StoreProvider integration: create flock from scratch, first entry queues, Admin unlocks with password, permits user once, subsequent logs save directly as approved', async () => {
+  it('StoreProvider integration: new user is immediately permitted and logs save directly as approved with pendingQueueCount === 0', async () => {
     const wrapper: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       React.createElement(StoreProvider, null, children);
 
@@ -162,14 +154,13 @@ describe('SRS Section 19 — Clean Start, Session Persistence, Queue, Permit, Ad
       createdFlockId = res.flock!.id;
     });
 
-    // Sign in as new unpermitted employee
+    // Sign in as new employee -> immediately permitted: true
     act(() => {
       result.current.signInDemoUser('new-employee');
     });
-    expect(result.current.currentUser?.permitted).toBe(false);
-    const newUid = result.current.currentUser!.uid;
+    expect(result.current.currentUser?.permitted).toBe(true);
 
-    // Submit first log -> must be queued
+    // Submit first log -> saves directly as approved (no queue!)
     const firstDate = placementDate;
     let firstRes: Awaited<ReturnType<typeof result.current.submitDailyLog>>;
     await act(async () => {
@@ -180,14 +171,15 @@ describe('SRS Section 19 — Clean Start, Session Persistence, Queue, Permit, Ad
         nightFeedBags: 4,
         dayMortality: 1,
         nightMortality: 2,
-        remarks: 'New employee first log',
+        remarks: 'New employee direct approved log',
         healthTags: ['normal'],
       });
     });
 
     expect(firstRes!.ok).toBe(true);
-    expect(firstRes!.log?.entryStatus).toBe('queued');
-    expect(result.current.pendingQueueCount).toBe(1);
+    expect(firstRes!.log?.entryStatus).toBe('approved');
+    expect(result.current.pendingQueueCount).toBe(0);
+    expect(result.current.queuedLogs).toHaveLength(0);
 
     // Admin password check via store
     act(() => {
@@ -200,19 +192,7 @@ describe('SRS Section 19 — Clean Start, Session Persistence, Queue, Permit, Ad
     });
     expect(result.current.isAdminMode).toBe(true);
 
-    // Admin permits the user once
-    await act(async () => {
-      await result.current.permitUser(newUid);
-    });
-
-    expect(result.current.pendingQueueCount).toBe(0);
-    const approvedFirst = result.current.logs.find(
-      (l) => l.id === `${createdFlockId}_${firstDate}`
-    );
-    expect(approvedFirst?.entryStatus).toBe('approved');
-    expect(result.current.currentUser?.permitted).toBe(true);
-
-    // Subsequent log by the same user saves directly as approved (no longer queued)
+    // Subsequent log also saves directly as approved
     const secondDate = addDaysIso(placementDate, 1);
     let secondRes: Awaited<ReturnType<typeof result.current.submitDailyLog>>;
     await act(async () => {
@@ -223,7 +203,7 @@ describe('SRS Section 19 — Clean Start, Session Persistence, Queue, Permit, Ad
         nightFeedBags: 4,
         dayMortality: 1,
         nightMortality: 0,
-        remarks: 'Second log after permanent permit',
+        remarks: 'Second direct approved log',
         healthTags: ['normal'],
       });
     });
