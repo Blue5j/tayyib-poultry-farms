@@ -1132,6 +1132,10 @@ textarea {
    ========================================================================== */
 
 @media (max-width: 768px) {
+  .admin-log-filters {
+    grid-template-columns: 1fr !important;
+  }
+
   .top-header-inner {
     padding: 10px 14px;
   }

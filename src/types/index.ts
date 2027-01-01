@@ -167,6 +167,7 @@ export type AuditAction =
   | 'LOG_CREATE'
   | 'LOG_EDIT'
   | 'LOG_BACKDATE'
+  | 'LOG_DELETED'
   | 'USER_PERMIT'
   | 'USER_REJECT'
   | 'FLOCK_CREATE'

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -8,16 +8,24 @@ import {
   Plus,
   RotateCcw,
   Save,
+  Search,
   Settings,
   ShieldCheck,
+  Trash2,
   UserCheck,
   Users,
   X,
 } from 'lucide-react';
 import { getTodayIso } from '../lib/calculations';
 import { getStoredFirebaseConfig } from '../lib/firebase';
+import { getHealthTagLabel } from '../lib/i18n';
 import { useFarmStore } from '../lib/store';
-import type { FirebaseWebConfig, Flock, MortalityColumnLabels } from '../types';
+import type {
+  ComputedDailyLog,
+  FirebaseWebConfig,
+  Flock,
+  MortalityColumnLabels,
+} from '../types';
 
 interface AdminViewProps {
   onRequestAdminUnlock: () => void;
@@ -27,6 +35,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
   const {
     isAdminMode,
     isFirebaseLive,
+    language,
     sheds,
     flocks,
     users,
@@ -34,14 +43,87 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
     auditLogs,
     queuedLogs,
     t,
+    getComputedLogs,
     permitUser,
     rejectQueuedLog,
+    deleteDailyLog,
     createFlock,
     closeFlock,
     reopenFlock,
     updateSettings,
     updateFirebaseConfig,
   } = useFarmStore();
+
+  // Manage Daily Logs (Search & Delete) state
+  const [logSearchQuery, setLogSearchQuery] = useState('');
+  const [logDateFilter, setLogDateFilter] = useState('');
+  const [logFlockFilter, setLogFlockFilter] = useState('all');
+  const [deleteTarget, setDeleteTarget] = useState<{
+    log: ComputedDailyLog;
+    flock: Flock;
+  } | null>(null);
+  const [deleteReason, setDeleteReason] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [deletedBanner, setDeletedBanner] = useState('');
+
+  // All computed logs across all flocks, sorted newest date first
+  const allFlockLogs = useMemo(() => {
+    const items: Array<{ log: ComputedDailyLog; flock: Flock }> = [];
+    for (const f of flocks) {
+      const computed = getComputedLogs(f.id);
+      for (const row of computed) {
+        items.push({ log: row, flock: f });
+      }
+    }
+    return items.sort(
+      (a, b) =>
+        b.log.date.localeCompare(a.log.date) ||
+        b.log.updatedAt.localeCompare(a.log.updatedAt)
+    );
+  }, [flocks, getComputedLogs]);
+
+  const filteredLogs = useMemo(() => {
+    const q = logSearchQuery.trim().toLowerCase();
+    return allFlockLogs.filter(({ log, flock }) => {
+      if (logFlockFilter !== 'all' && flock.id !== logFlockFilter) return false;
+      if (logDateFilter && log.date !== logDateFilter) return false;
+      if (!q) return true;
+      const tagsText = log.healthTags
+        .map((tg) => `${tg} ${getHealthTagLabel(tg, 'en')} ${getHealthTagLabel(tg, 'ur')}`)
+        .join(' ');
+      const haystack = [
+        log.date,
+        flock.flockNumber,
+        flock.shedName,
+        log.remarks,
+        log.submittedByName,
+        log.submittedByEmail,
+        tagsText,
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [allFlockLogs, logFlockFilter, logDateFilter, logSearchQuery]);
+
+  const hasLogFilters =
+    logSearchQuery.trim() !== '' || logDateFilter !== '' || logFlockFilter !== 'all';
+
+  const handleConfirmDeleteLog = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const label = `${deleteTarget.flock.flockNumber} · ${deleteTarget.log.date}`;
+      await deleteDailyLog(deleteTarget.log.id, deleteReason.trim() || undefined);
+      setDeleteTarget(null);
+      setDeleteReason('');
+      setDeletedBanner(`${t('logDeletedSuccess')} (${label})`);
+      setTimeout(() => setDeletedBanner(''), 5000);
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   // Mortality Labels & Farm Rules local draft
   const [mortLabels, setMortLabels] = useState<MortalityColumnLabels>(settings.mortalityLabels);
@@ -284,7 +366,204 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
         </div>
       </div>
 
-      {/* 2. AUTHORIZED EMPLOYEES */}
+      {/* 2. MANAGE DAILY LOGS (SEARCH & DELETE) */}
+      <div className="ledger-panel">
+        <div className="ledger-panel-header">
+          <div>
+            <h2 className="ledger-panel-title">
+              <Search size={16} />
+              <span>{t('manageLogsTitle')}</span>
+            </h2>
+            <div style={{ fontSize: 12, color: 'var(--ink-secondary)', marginTop: 2 }}>
+              {t('manageLogsSubtitle')}
+            </div>
+          </div>
+          <span className="badge badge-neutral mono">
+            {filteredLogs.length} / {allFlockLogs.length}
+          </span>
+        </div>
+
+        <div className="ledger-panel-body" style={{ paddingBottom: 14 }}>
+          {deletedBanner && (
+            <div className="notice-box notice-feed" role="status">
+              <CheckCircle2 size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+              <span>{deletedBanner}</span>
+            </div>
+          )}
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'minmax(200px, 2fr) minmax(150px, 1fr) minmax(170px, 1fr) auto',
+              gap: 10,
+              alignItems: 'end',
+            }}
+            className="admin-log-filters"
+          >
+            <div className="field">
+              <label className="field-label" htmlFor="admin-log-search">
+                {t('manageLogsTitle')}
+              </label>
+              <input
+                id="admin-log-search"
+                type="search"
+                className="field-input"
+                value={logSearchQuery}
+                onChange={(e) => setLogSearchQuery(e.target.value)}
+                placeholder={t('searchLogsPlaceholder')}
+              />
+            </div>
+
+            <div className="field">
+              <label className="field-label" htmlFor="admin-log-date-filter">
+                {t('filterByDate')}
+              </label>
+              <input
+                id="admin-log-date-filter"
+                type="date"
+                className="field-input mono"
+                value={logDateFilter}
+                onChange={(e) => setLogDateFilter(e.target.value)}
+              />
+            </div>
+
+            <div className="field">
+              <label className="field-label" htmlFor="admin-log-flock-filter">
+                {t('filterByFlock')}
+              </label>
+              <select
+                id="admin-log-flock-filter"
+                className="field-select"
+                value={logFlockFilter}
+                onChange={(e) => setLogFlockFilter(e.target.value)}
+              >
+                <option value="all">{t('allFlocks')}</option>
+                {flocks.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.flockNumber} ({f.shedName})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <button
+              type="button"
+              className="btn btn-pill"
+              disabled={!hasLogFilters}
+              onClick={() => {
+                setLogSearchQuery('');
+                setLogDateFilter('');
+                setLogFlockFilter('all');
+              }}
+              style={{ minHeight: 48 }}
+            >
+              {t('clearFilters')}
+            </button>
+          </div>
+        </div>
+
+        <div className="table-scroll" style={{ border: 'none' }}>
+          <table className="ledger-table">
+            <thead>
+              <tr>
+                <th>{t('colDate')}</th>
+                <th>{t('colFlock')}</th>
+                <th>{t('colDay')}</th>
+                <th className="col-feed">{t('col24hFeed')}</th>
+                <th className="col-mort">{t('colCumMort')} / 24h</th>
+                <th>{t('colStatus')}</th>
+                <th>{t('colRemarks')}</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredLogs.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={8}
+                    style={{ textAlign: 'center', padding: 24, color: 'var(--ink-muted)' }}
+                  >
+                    {t('noMatchingLogs')}
+                  </td>
+                </tr>
+              ) : (
+                filteredLogs.map(({ log, flock }) => (
+                  <tr
+                    key={log.id}
+                    className={log.entryStatus === 'queued' ? 'row-queued' : ''}
+                  >
+                    <td className="mono" style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
+                      {log.date}
+                    </td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      <div className="mono" style={{ fontWeight: 600 }}>
+                        {flock.flockNumber}
+                      </div>
+                      <div style={{ fontSize: 11, color: 'var(--ink-secondary)' }}>
+                        {flock.shedName}
+                      </div>
+                    </td>
+                    <td className="num-cell">{log.flockAgeDay}</td>
+                    <td className="num-cell">
+                      <div style={{ fontWeight: 600, color: 'var(--feed-text)' }}>
+                        {log.dailyFeedBags} {t('bagsShort')}
+                      </div>
+                      <div style={{ fontSize: 11, color: 'var(--ink-secondary)' }}>
+                        {log.dailyFeedKg.toLocaleString()} {t('kgShort')}
+                      </div>
+                    </td>
+                    <td className="num-cell" style={{ fontWeight: 600, color: 'var(--mort-text)' }}>
+                      {log.dailyMortality24h}
+                    </td>
+                    <td>
+                      <span
+                        className={`badge ${
+                          log.entryStatus === 'approved'
+                            ? 'badge-feed'
+                            : log.entryStatus === 'queued'
+                            ? 'badge-warn'
+                            : 'badge-mort'
+                        }`}
+                      >
+                        {log.entryStatus === 'approved'
+                          ? t('approvedBadge')
+                          : log.entryStatus === 'queued'
+                          ? t('queuedBadge')
+                          : t('rejectedBadge')}
+                      </span>
+                    </td>
+                    <td style={{ minWidth: 160 }}>
+                      <div style={{ fontSize: 12, color: 'var(--ink-secondary)' }}>
+                        {log.submittedByName}
+                      </div>
+                      {log.remarks && (
+                        <div dir="auto" style={{ fontSize: 13, marginTop: 2 }}>
+                          {log.remarks}
+                        </div>
+                      )}
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-danger btn-pill"
+                        onClick={() => {
+                          setDeleteReason('');
+                          setDeleteTarget({ log, flock });
+                        }}
+                      >
+                        <Trash2 size={14} />
+                        <span>{t('deleteLogBtn')}</span>
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* 3. AUTHORIZED EMPLOYEES */}
       <div className="ledger-panel">
         <div className="ledger-panel-header">
           <h2 className="ledger-panel-title">
@@ -856,6 +1135,95 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
                 </button>
                 <button type="submit" className="btn btn-sm btn-primary btn-pill">
                   Confirm
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* DELETE DAILY LOG CONFIRMATION MODAL */}
+      {deleteTarget && (
+        <div className="modal-backdrop no-print" role="dialog" aria-modal="true" aria-labelledby="delete-log-title">
+          <div className="modal-box">
+            <div className="modal-head">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 600, fontSize: 16 }} id="delete-log-title">
+                <span
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: '50%',
+                    backgroundColor: 'var(--mort-bg)',
+                    color: 'var(--mort-text)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Trash2 size={15} />
+                </span>
+                <span>{t('confirmDeleteTitle')}</span>
+              </div>
+              <button
+                type="button"
+                className="modal-close-btn"
+                onClick={() => setDeleteTarget(null)}
+                aria-label={t('cancel')}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <form className="modal-body" onSubmit={handleConfirmDeleteLog}>
+              <p style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--ink-secondary)' }}>
+                {t('confirmDeletePrompt')}
+              </p>
+
+              <div className="notice-box notice-mort" style={{ marginBottom: 14 }}>
+                <div className="mono" style={{ fontSize: 13 }}>
+                  <strong>{deleteTarget.flock.flockNumber}</strong> ({deleteTarget.flock.shedName}) ·{' '}
+                  <strong>{deleteTarget.log.date}</strong> (Day {deleteTarget.log.flockAgeDay})
+                  <div style={{ marginTop: 4 }}>
+                    Feed: {deleteTarget.log.dailyFeedBags} {t('bagsShort')} ({deleteTarget.log.dailyFeedKg} {t('kgShort')}) · Mort:{' '}
+                    {deleteTarget.log.dailyMortality24h}
+                  </div>
+                </div>
+              </div>
+
+              <div className="field">
+                <label className="field-label" htmlFor="delete-log-reason">
+                  {t('deleteReasonLabel')}
+                </label>
+                <input
+                  id="delete-log-reason"
+                  className="field-input"
+                  value={deleteReason}
+                  onChange={(e) => setDeleteReason(e.target.value)}
+                  placeholder={t('deleteReasonPlaceholder')}
+                />
+              </div>
+
+              <div className="modal-actions">
+                <button
+                  type="button"
+                  className="btn btn-sm btn-pill"
+                  onClick={() => setDeleteTarget(null)}
+                  disabled={deleting}
+                >
+                  {t('cancel')}
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-sm btn-pill"
+                  disabled={deleting}
+                  style={{
+                    backgroundColor: 'var(--mort-text)',
+                    color: '#ffffff',
+                    borderColor: 'var(--mort-text)',
+                    fontWeight: 600,
+                  }}
+                >
+                  <Trash2 size={14} />
+                  <span>{t('confirmDeleteBtn')}</span>
                 </button>
               </div>
             </form>

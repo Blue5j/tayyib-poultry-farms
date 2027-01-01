@@ -2,7 +2,7 @@ import React from 'react';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { DailyLog, UserProfile } from '../../types';
-import { addDaysIso } from '../calculations';
+import { addDaysIso, buildAgeComparisonDataset } from '../calculations';
 import {
   ADMIN_PASSWORD,
   applyUserPermit,
@@ -172,5 +172,93 @@ describe('SRS Section 19 — First-Entry Queue, Permanent Permit & Admin Passwor
     expect(secondRes!.ok).toBe(true);
     expect(secondRes!.log?.entryStatus).toBe('approved');
     expect(result.current.pendingQueueCount).toBe(0);
+  });
+
+  it('Admin Log Delete recalculates subsequent days, FlockSummary, missingDates, age comparison, and appends LOG_DELETED audit', async () => {
+    const wrapper: React.FC<{ children: React.ReactNode }> = ({ children }) =>
+      React.createElement(StoreProvider, null, children);
+
+    const { result } = renderHook(() => useFarmStore(), { wrapper });
+
+    act(() => {
+      result.current.signInDemoUser('admin');
+    });
+
+    const activeFlock = result.current.flocks.find((f) => f.id === 'flk-2026-04')!;
+    const beforeLogs = result.current.getComputedLogs(activeFlock.id);
+    expect(beforeLogs).toHaveLength(8);
+    expect(beforeLogs[7].cumulativeFeedBags).toBe(68);
+    expect(beforeLogs[7].cumulativeFeedKg).toBe(3400);
+    expect(beforeLogs[7].cumulativeMortality).toBe(71);
+
+    // Day 2 log (4 bags / 200 kg, 12 mortality)
+    const day2Log = beforeLogs[1];
+    expect(day2Log.flockAgeDay).toBe(2);
+    expect(day2Log.dailyFeedBags).toBe(4);
+    expect(day2Log.dailyMortality24h).toBe(12);
+
+    // Must reject deletion when NOT in Admin mode
+    await expect(
+      result.current.deleteDailyLog(day2Log.id, 'Unauthorized attempt')
+    ).rejects.toThrow(/admin/i);
+
+    // Unlock Admin mode
+    act(() => {
+      expect(result.current.unlockAdminMode('muhammad1numan1ahsan')).toBe(true);
+    });
+
+    // Delete Day 2 log with reason
+    await act(async () => {
+      await result.current.deleteDailyLog(day2Log.id, 'Duplicate test entry');
+    });
+
+    // 1. Subsequent days recalculated automatically
+    const afterLogs = result.current.getComputedLogs(activeFlock.id);
+    expect(afterLogs).toHaveLength(7);
+    expect(afterLogs.find((l) => l.id === day2Log.id)).toBeUndefined();
+
+    // Day 1 unchanged (3 bags / 150 kg, 14 mort)
+    expect(afterLogs[0].cumulativeFeedBags).toBe(3);
+    expect(afterLogs[0].cumulativeMortality).toBe(14);
+
+    // Day 3..Day 8 all shifted down by 4 bags (200 kg) and 12 mortality
+    const lastAfter = afterLogs[afterLogs.length - 1];
+    expect(lastAfter.flockAgeDay).toBe(8);
+    expect(lastAfter.cumulativeFeedBags).toBe(64);
+    expect(lastAfter.cumulativeFeedKg).toBe(3200);
+    expect(lastAfter.cumulativeMortality).toBe(59);
+    expect(lastAfter.remainingBirds).toBe(9941);
+
+    // 2. FlockSummary & missingDates updated
+    const summary = result.current.getFlockSummary(activeFlock.id)!;
+    expect(summary.loggedDays).toBe(7);
+    expect(summary.cumulativeFeedBags).toBe(64);
+    expect(summary.cumulativeFeedKg).toBe(3200);
+    expect(summary.cumulativeMortality).toBe(59);
+    expect(summary.remainingBirds).toBe(9941);
+    expect(summary.missingDates).toContain(day2Log.date);
+
+    // 3. Age-based comparison dataset updated
+    const closedFlock = result.current.flocks.find((f) => f.id === 'flk-2026-02')!;
+    const cmpPoints = buildAgeComparisonDataset([activeFlock, closedFlock], result.current.logs);
+    const day2Point = cmpPoints.find((p) => p.day === 2);
+    expect(day2Point?.flocks[activeFlock.id]).toBeUndefined();
+    const day8Point = cmpPoints.find((p) => p.day === 8)!;
+    expect(day8Point.flocks[activeFlock.id].cumFeedBags).toBe(64);
+    expect(day8Point.flocks[activeFlock.id].feedPerBirdKg).toBe(0.32); // 3200 / 10000
+    expect(day8Point.flocks[activeFlock.id].cumMortalityPct).toBe(0.59); // 59 / 10000 * 100
+
+    // 4. Audit Trail contains LOG_DELETED with snapshot and reason
+    const auditEntry = result.current.auditLogs.find(
+      (a) => a.action === 'LOG_DELETED' && a.entityId === day2Log.id
+    );
+    expect(auditEntry).toBeDefined();
+    expect(auditEntry?.summary).toContain('Duplicate test entry');
+    expect(auditEntry?.previousValue).toMatchObject({
+      flockId: activeFlock.id,
+      date: day2Log.date,
+      dayFeedBags: 2,
+      nightFeedBags: 2,
+    });
   });
 });

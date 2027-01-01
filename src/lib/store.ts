@@ -9,6 +9,7 @@ import React, {
 import { onAuthStateChanged } from 'firebase/auth';
 import {
   collection,
+  deleteDoc,
   doc,
   onSnapshot,
   setDoc,
@@ -213,6 +214,7 @@ export interface FarmStoreContextValue {
   submitDailyLog: (
     input: DailyLogInput
   ) => Promise<{ ok: boolean; log?: DailyLog; errors?: string[]; warnings?: string[] }>;
+  deleteDailyLog: (logId: string, reason?: string) => Promise<void>;
   permitUser: (targetUid: string) => Promise<void>;
   rejectQueuedLog: (logId: string) => Promise<void>;
   createFlock: (
@@ -677,6 +679,48 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [currentUser, flocks, logs, settings.allowPartialBags, settings.feedBagWeightKg, users, isFirebaseLive, appendAudit]
   );
 
+  const deleteDailyLog = useCallback(
+    async (logId: string, reason?: string) => {
+      if (!isAdminMode) {
+        throw new Error('Admin Mode is required to delete daily logs.');
+      }
+      const target = logs.find((l) => l.id === logId);
+      if (!target) return;
+
+      const flock = flocks.find((f) => f.id === target.flockId);
+      setLogs((prev) => prev.filter((l) => l.id !== logId));
+
+      const services = isFirebaseLive ? getFirebaseServices() : null;
+      if (services?.auth.currentUser) {
+        try {
+          await deleteDoc(doc(services.db, 'dailyLogs', logId));
+        } catch {
+          setHasPendingWrites(true);
+        }
+      }
+
+      const trimmedReason = reason?.trim();
+      await appendAudit(
+        'LOG_DELETED',
+        'dailyLog',
+        logId,
+        `Deleted log ${flock?.flockNumber ?? target.flockId} (${target.date}): Feed ${target.dayFeedBags}+${target.nightFeedBags} bags, Mort ${target.dayMortality ?? '-'}+${target.nightMortality ?? '-'}${trimmedReason ? ` — Reason: ${trimmedReason}` : ''}`,
+        {
+          flockId: target.flockId,
+          date: target.date,
+          dayFeedBags: target.dayFeedBags,
+          nightFeedBags: target.nightFeedBags,
+          dayMortality: target.dayMortality,
+          nightMortality: target.nightMortality,
+          submittedByName: target.submittedByName,
+          remarks: target.remarks,
+        },
+        trimmedReason ? { deleted: true, reason: trimmedReason } : { deleted: true }
+      );
+    },
+    [isAdminMode, logs, flocks, isFirebaseLive, appendAudit]
+  );
+
   const permitUser = useCallback(
     async (targetUid: string) => {
       const actor = currentUser ?? { uid: 'admin', displayName: 'Admin' };
@@ -978,6 +1022,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     getComputedLogs,
     getFlockSummary,
     submitDailyLog,
+    deleteDailyLog,
     permitUser,
     rejectQueuedLog,
     createFlock,

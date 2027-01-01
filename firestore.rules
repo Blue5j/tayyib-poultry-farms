@@ -496,6 +496,7 @@ service cloud.firestore {
           'LOG_CREATE',
           'LOG_EDIT',
           'LOG_BACKDATE',
+          'LOG_DELETED',
           'USER_PERMIT',
           'USER_REJECT',
           'FLOCK_CREATE',
@@ -634,7 +635,8 @@ service cloud.firestore {
           )
         );
 
-      allow delete: if false;
+      // Only admins may delete daily log entries (audited via LOG_DELETED in auditLogs).
+      allow delete: if isAdmin();
     }
 
     // Farm-wide settings (e.g., settings/farm)
@@ -650,7 +652,8 @@ service cloud.firestore {
       allow read: if isAuthenticated();
       allow create: if isAuthenticated() &&
         isValidAuditLog(request.resource.data, auditId) &&
-        request.resource.data.actorUid == request.auth.uid;
+        request.resource.data.actorUid == request.auth.uid &&
+        (request.resource.data.action != 'LOG_DELETED' || isAdmin());
       allow update, delete: if false;
     }
 
