@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { Flame, Sparkles, Trophy } from 'lucide-react';
 import { useFarmStore } from '../lib/store';
 import type { StreakInfo } from '../types';
@@ -278,7 +279,7 @@ export const HenStreakOverlay: React.FC<HenStreakOverlayProps> = ({
   const tierName = language === 'ur' ? streak.tierNameUr : streak.tierNameEn;
   const mood: 'happy' | 'ecstatic' = tier >= 3 ? 'ecstatic' : 'happy';
 
-  return (
+  const overlayContent = (
     <div
       className={`hen-overlay hen-overlay-tier-${tier}`}
       role="dialog"
@@ -364,4 +365,7 @@ export const HenStreakOverlay: React.FC<HenStreakOverlayProps> = ({
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return overlayContent;
+  return createPortal(overlayContent, document.body);
 };
