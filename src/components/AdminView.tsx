@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
   Database,
   History,
   Lock,
@@ -170,6 +171,13 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
   const [fbMsg, setFbMsg] = useState('');
   const [firebaseEditUnlocked, setFirebaseEditUnlocked] = useState(false);
   const [pendingFirebaseAction, setPendingFirebaseAction] = useState<'save' | 'clear' | null>(null);
+  const [permitCelebration, setPermitCelebration] = useState('');
+
+  // Progressive disclosure accordions for secondary / rare Admin configs
+  const [openEmployees, setOpenEmployees] = useState(false);
+  const [openRules, setOpenRules] = useState(false);
+  const [openFirebase, setOpenFirebase] = useState(false);
+  const [openAudit, setOpenAudit] = useState(false);
 
   if (!isAdminMode) {
     return (
@@ -294,7 +302,18 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
   };
 
   return (
-    <div>
+    <div className="view-enter">
+      {permitCelebration && (
+        <div className="celebrate-banner" role="status">
+          <span className="celebrate-check-wrap" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+              <path className="celebrate-check-path" d="M20 6L9 17l-5-5" />
+            </svg>
+          </span>
+          <span>{permitCelebration}</span>
+        </div>
+      )}
+
       {/* 1. PENDING USER APPROVALS (QUEUED FIRST ENTRIES) */}
       <div className="ledger-panel">
         <div
@@ -360,7 +379,13 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
                       <button
                         type="button"
                         className="btn btn-sm btn-primary btn-pill"
-                        onClick={() => void permitUser(q.submittedByUid)}
+                        onClick={async () => {
+                          await permitUser(q.submittedByUid);
+                          setPermitCelebration(
+                            `${q.submittedByName} permanently permitted & entry approved!`
+                          );
+                          setTimeout(() => setPermitCelebration(''), 4000);
+                        }}
                       >
                         <CheckCircle2 size={15} />
                         <span>{t('permitUserPermanent')}</span>
@@ -586,53 +611,63 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
         </div>
       </div>
 
-      {/* 3. AUTHORIZED EMPLOYEES */}
-      <div className="ledger-panel">
-        <div className="ledger-panel-header">
-          <h2 className="ledger-panel-title">
-            <Users size={16} />
-            <span>{t('authorizedEmployeesTitle')}</span>
-          </h2>
-          <span className="mono" style={{ fontSize: 12 }}>
-            {permittedUsers.length}
-          </span>
-        </div>
-        <div className="table-scroll" style={{ border: 'none' }}>
-          <table className="ledger-table">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Email</th>
-                <th>Status</th>
-                <th>Permitted By</th>
-              </tr>
-            </thead>
-            <tbody>
-              {permittedUsers.length === 0 ? (
+      {/* 3. AUTHORIZED EMPLOYEES (COLLAPSIBLE ACCORDION) */}
+      <div className="accordion-card">
+        <button
+          type="button"
+          className="accordion-trigger"
+          onClick={() => setOpenEmployees((v) => !v)}
+          aria-expanded={openEmployees}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Users size={17} style={{ color: 'var(--forest)' }} />
+            <h2 className="ledger-panel-title">{t('authorizedEmployeesTitle')}</h2>
+            <span className="badge badge-neutral mono">{permittedUsers.length}</span>
+          </div>
+          <ChevronDown
+            size={18}
+            className={`accordion-chevron ${openEmployees ? 'accordion-chevron-open' : ''}`}
+          />
+        </button>
+
+        {openEmployees && (
+          <div className="table-scroll">
+            <table className="ledger-table">
+              <thead>
                 <tr>
-                  <td colSpan={4} style={{ textAlign: 'center', padding: 20, color: 'var(--ink-muted)' }}>
-                    {language === 'ur'
-                      ? 'ابھی تک کوئی مجاز ملازم موجود نہیں۔'
-                      : 'No authorized employees yet.'}
-                  </td>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Status</th>
+                  <th>Permitted By</th>
                 </tr>
-              ) : (
-                permittedUsers.map((u) => (
-                  <tr key={u.uid}>
-                    <td style={{ fontWeight: 700 }}>{u.displayName}</td>
-                    <td className="mono">{u.email}</td>
-                    <td>
-                      <span className="badge badge-feed">
-                        {u.isAdmin ? 'Admin / Permitted' : 'Permitted'}
-                      </span>
+              </thead>
+              <tbody>
+                {permittedUsers.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} style={{ textAlign: 'center', padding: 20, color: 'var(--ink-muted)' }}>
+                      {language === 'ur'
+                        ? 'ابھی تک کوئی مجاز ملازم موجود نہیں۔'
+                        : 'No authorized employees yet.'}
                     </td>
-                    <td>{u.permittedBy ?? 'System'}</td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                ) : (
+                  permittedUsers.map((u) => (
+                    <tr key={u.uid}>
+                      <td style={{ fontWeight: 700 }}>{u.displayName}</td>
+                      <td className="mono">{u.email}</td>
+                      <td>
+                        <span className="badge badge-feed">
+                          {u.isAdmin ? 'Admin / Permitted' : 'Permitted'}
+                        </span>
+                      </td>
+                      <td>{u.permittedBy ?? 'System'}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* 3. FLOCK LIFECYCLE */}
@@ -730,17 +765,30 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
         </div>
       </div>
 
-      {/* 4. MORTALITY COLUMN LABELS & FARM RULES */}
-      <form className="ledger-panel" onSubmit={handleSaveSettings}>
-        <div className="ledger-panel-header">
-          <h2 className="ledger-panel-title">
-            <Settings size={16} />
-            <span>
-              {t('mortalityLabelsTitle')} &amp; {t('farmRulesTitle')}
-            </span>
-          </h2>
-        </div>
-        <div className="ledger-panel-body">
+      {/* 4. MORTALITY COLUMN LABELS & FARM RULES (COLLAPSIBLE ACCORDION) */}
+      <div className="accordion-card">
+        <button
+          type="button"
+          className="accordion-trigger"
+          onClick={() => setOpenRules((v) => !v)}
+          aria-expanded={openRules}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Settings size={17} style={{ color: 'var(--forest)' }} />
+            <h2 className="ledger-panel-title">
+              <span>
+                {t('mortalityLabelsTitle')} &amp; {t('farmRulesTitle')}
+              </span>
+            </h2>
+          </div>
+          <ChevronDown
+            size={18}
+            className={`accordion-chevron ${openRules ? 'accordion-chevron-open' : ''}`}
+          />
+        </button>
+
+        {openRules && (
+          <form className="ledger-panel-body" onSubmit={handleSaveSettings}>
           <div className="field-grid-4" style={{ marginBottom: 14 }}>
             <div className="field">
               <label className="field-label">Col 1 (EN)</label>
@@ -863,16 +911,81 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
               <span className="badge badge-feed">{settingsSavedMsg}</span>
             )}
           </div>
-        </div>
-      </form>
+        </form>
+        )}
+      </div>
 
-      {/* 5. FIREBASE CONFIGURATION — DANGER ZONE */}
-      <form className="danger-zone-panel" onSubmit={handleSaveFirebase}>
-        <div className="danger-zone-header">
+      {/* 5. AUDIT TRAIL (COLLAPSIBLE ACCORDION) */}
+      <div className="accordion-card">
+        <button
+          type="button"
+          className="accordion-trigger"
+          onClick={() => setOpenAudit((v) => !v)}
+          aria-expanded={openAudit}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <History size={17} style={{ color: 'var(--forest)' }} />
+            <h2 className="ledger-panel-title">{t('auditTrailTitle')}</h2>
+            <span className="badge badge-neutral mono">{auditLogs.length} events</span>
+          </div>
+          <ChevronDown
+            size={18}
+            className={`accordion-chevron ${openAudit ? 'accordion-chevron-open' : ''}`}
+          />
+        </button>
+
+        {openAudit && (
+          <div className="table-scroll">
+            <table className="ledger-table">
+              <thead>
+                <tr>
+                  <th>Timestamp</th>
+                  <th>Action</th>
+                  <th>User</th>
+                  <th>Summary</th>
+                </tr>
+              </thead>
+              <tbody>
+                {auditLogs.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} style={{ textAlign: 'center', padding: 20, color: 'var(--ink-muted)' }}>
+                      {language === 'ur'
+                        ? 'ابھی تک کوئی آڈٹ ریکارڈ موجود نہیں۔'
+                        : 'No audit events recorded yet.'}
+                    </td>
+                  </tr>
+                ) : (
+                  auditLogs.slice(0, 40).map((a) => (
+                    <tr key={a.id}>
+                      <td className="mono" style={{ whiteSpace: 'nowrap', fontSize: 12 }}>
+                        {a.timestamp.replace('T', ' ').slice(0, 19)}
+                      </td>
+                      <td>
+                        <span className="badge badge-neutral mono">{a.action}</span>
+                      </td>
+                      <td style={{ whiteSpace: 'nowrap' }}>{a.actorName}</td>
+                      <td style={{ fontSize: 13 }}>{a.summary}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* 6. FIREBASE CONFIGURATION — COLLAPSIBLE DANGER ZONE (ALWAYS RED-BORDERED) */}
+      <div className="danger-zone-panel">
+        <button
+          type="button"
+          className="danger-zone-header"
+          onClick={() => setOpenFirebase((v) => !v)}
+          aria-expanded={openFirebase}
+        >
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <AlertTriangle size={20} />
             <div>
-              <h2 className="ledger-panel-title" style={{ color: 'var(--md-sys-color-on-error-container)', fontSize: 16 }}>
+              <h2 className="ledger-panel-title" style={{ color: 'var(--crimson-deep)', fontSize: 16 }}>
                 <span>{t('dangerZoneTitle')}</span>
               </h2>
               <div style={{ fontSize: 12, opacity: 0.9 }}>
@@ -880,165 +993,125 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
               </div>
             </div>
           </div>
-          <span className={`badge ${isFirebaseLive ? 'badge-feed' : 'badge-warn'}`}>
-            {isFirebaseLive ? t('firebaseConnected') : t('firebaseNotConfigured')}
-          </span>
-        </div>
-
-        <div className="ledger-panel-body" style={{ paddingTop: 18 }}>
-          <div className="notice-box notice-mort" style={{ marginBottom: 16 }}>
-            <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-            <div>
-              <div style={{ fontWeight: 700 }}>{t('dangerZoneTitle')}</div>
-              <div style={{ marginTop: 2 }}>{t('dangerZoneWarning')}</div>
-            </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span className={`badge ${isFirebaseLive ? 'badge-feed' : 'badge-warn'}`}>
+              {isFirebaseLive ? t('firebaseConnected') : t('firebaseNotConfigured')}
+            </span>
+            <ChevronDown
+              size={18}
+              className={`accordion-chevron ${openFirebase ? 'accordion-chevron-open' : ''}`}
+              style={{ color: 'var(--crimson-deep)' }}
+            />
           </div>
+        </button>
 
-          <div className="field-grid-3" style={{ marginBottom: 14 }}>
-            <div className="field">
-              <label className="field-label">apiKey</label>
-              <input
-                className="field-input mono"
-                value={fbCfg.apiKey}
-                onChange={(e) => setFbCfg({ ...fbCfg, apiKey: e.target.value })}
-                placeholder="AIzaSy..."
-                disabled={!firebaseEditUnlocked}
-              />
+        {openFirebase && (
+          <form className="ledger-panel-body" style={{ paddingTop: 18 }} onSubmit={handleSaveFirebase}>
+            <div className="notice-box notice-mort" style={{ marginBottom: 16 }}>
+              <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+              <div>
+                <div style={{ fontWeight: 700 }}>{t('dangerZoneTitle')}</div>
+                <div style={{ marginTop: 2 }}>{t('dangerZoneWarning')}</div>
+              </div>
             </div>
-            <div className="field">
-              <label className="field-label">projectId</label>
-              <input
-                className="field-input mono"
-                value={fbCfg.projectId}
-                onChange={(e) => setFbCfg({ ...fbCfg, projectId: e.target.value })}
-                placeholder="tayyib-poultry-farms"
-                disabled={!firebaseEditUnlocked}
-              />
-            </div>
-            <div className="field">
-              <label className="field-label">authDomain</label>
-              <input
-                className="field-input mono"
-                value={fbCfg.authDomain}
-                onChange={(e) => setFbCfg({ ...fbCfg, authDomain: e.target.value })}
-                placeholder="project.firebaseapp.com"
-                disabled={!firebaseEditUnlocked}
-              />
-            </div>
-            <div className="field">
-              <label className="field-label">storageBucket</label>
-              <input
-                className="field-input mono"
-                value={fbCfg.storageBucket}
-                onChange={(e) => setFbCfg({ ...fbCfg, storageBucket: e.target.value })}
-                disabled={!firebaseEditUnlocked}
-              />
-            </div>
-            <div className="field">
-              <label className="field-label">messagingSenderId</label>
-              <input
-                className="field-input mono"
-                value={fbCfg.messagingSenderId}
-                onChange={(e) => setFbCfg({ ...fbCfg, messagingSenderId: e.target.value })}
-                disabled={!firebaseEditUnlocked}
-              />
-            </div>
-            <div className="field">
-              <label className="field-label">appId</label>
-              <input
-                className="field-input mono"
-                value={fbCfg.appId}
-                onChange={(e) => setFbCfg({ ...fbCfg, appId: e.target.value })}
-                disabled={!firebaseEditUnlocked}
-              />
-            </div>
-          </div>
 
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-            {!firebaseEditUnlocked ? (
-              <button
-                type="button"
-                className="btn btn-sm btn-danger"
-                onClick={() => setFirebaseEditUnlocked(true)}
-              >
-                <Database size={14} />
-                <span>{t('unlockFirebaseEditBtn')}</span>
-              </button>
-            ) : (
-              <>
-                <button type="submit" className="btn btn-sm btn-danger-solid">
-                  {t('saveFirebaseConfig')}
-                </button>
-                {isFirebaseLive && (
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-danger"
-                    onClick={() => setPendingFirebaseAction('clear')}
-                  >
-                    {t('clearFirebaseConfig')}
-                  </button>
-                )}
+            <div className="field-grid-3" style={{ marginBottom: 14 }}>
+              <div className="field">
+                <label className="field-label">apiKey</label>
+                <input
+                  className="field-input mono"
+                  value={fbCfg.apiKey}
+                  onChange={(e) => setFbCfg({ ...fbCfg, apiKey: e.target.value })}
+                  placeholder="AIzaSy..."
+                  disabled={!firebaseEditUnlocked}
+                />
+              </div>
+              <div className="field">
+                <label className="field-label">projectId</label>
+                <input
+                  className="field-input mono"
+                  value={fbCfg.projectId}
+                  onChange={(e) => setFbCfg({ ...fbCfg, projectId: e.target.value })}
+                  placeholder="tayyib-poultry-farms"
+                  disabled={!firebaseEditUnlocked}
+                />
+              </div>
+              <div className="field">
+                <label className="field-label">authDomain</label>
+                <input
+                  className="field-input mono"
+                  value={fbCfg.authDomain}
+                  onChange={(e) => setFbCfg({ ...fbCfg, authDomain: e.target.value })}
+                  placeholder="project.firebaseapp.com"
+                  disabled={!firebaseEditUnlocked}
+                />
+              </div>
+              <div className="field">
+                <label className="field-label">storageBucket</label>
+                <input
+                  className="field-input mono"
+                  value={fbCfg.storageBucket}
+                  onChange={(e) => setFbCfg({ ...fbCfg, storageBucket: e.target.value })}
+                  disabled={!firebaseEditUnlocked}
+                />
+              </div>
+              <div className="field">
+                <label className="field-label">messagingSenderId</label>
+                <input
+                  className="field-input mono"
+                  value={fbCfg.messagingSenderId}
+                  onChange={(e) => setFbCfg({ ...fbCfg, messagingSenderId: e.target.value })}
+                  disabled={!firebaseEditUnlocked}
+                />
+              </div>
+              <div className="field">
+                <label className="field-label">appId</label>
+                <input
+                  className="field-input mono"
+                  value={fbCfg.appId}
+                  onChange={(e) => setFbCfg({ ...fbCfg, appId: e.target.value })}
+                  disabled={!firebaseEditUnlocked}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+              {!firebaseEditUnlocked ? (
                 <button
                   type="button"
-                  className="btn btn-sm"
-                  onClick={() => setFirebaseEditUnlocked(false)}
+                  className="btn btn-sm btn-danger"
+                  onClick={() => setFirebaseEditUnlocked(true)}
                 >
-                  {t('cancel')}
+                  <Database size={14} />
+                  <span>{t('unlockFirebaseEditBtn')}</span>
                 </button>
-              </>
-            )}
-            {fbMsg && <span className="badge badge-neutral">{fbMsg}</span>}
-          </div>
-        </div>
-      </form>
-
-      {/* 6. AUDIT TRAIL */}
-      <div className="ledger-panel">
-        <div className="ledger-panel-header">
-          <h2 className="ledger-panel-title">
-            <History size={16} />
-            <span>{t('auditTrailTitle')}</span>
-          </h2>
-          <span className="mono" style={{ fontSize: 12 }}>
-            {auditLogs.length} events
-          </span>
-        </div>
-        <div className="table-scroll" style={{ border: 'none' }}>
-          <table className="ledger-table">
-            <thead>
-              <tr>
-                <th>Timestamp</th>
-                <th>Action</th>
-                <th>User</th>
-                <th>Summary</th>
-              </tr>
-            </thead>
-            <tbody>
-              {auditLogs.length === 0 ? (
-                <tr>
-                  <td colSpan={4} style={{ textAlign: 'center', padding: 20, color: 'var(--ink-muted)' }}>
-                    {language === 'ur'
-                      ? 'ابھی تک کوئی آڈٹ ریکارڈ موجود نہیں۔'
-                      : 'No audit events recorded yet.'}
-                  </td>
-                </tr>
               ) : (
-                auditLogs.slice(0, 40).map((a) => (
-                  <tr key={a.id}>
-                    <td className="mono" style={{ whiteSpace: 'nowrap', fontSize: 12 }}>
-                      {a.timestamp.replace('T', ' ').slice(0, 19)}
-                    </td>
-                    <td>
-                      <span className="badge badge-neutral mono">{a.action}</span>
-                    </td>
-                    <td style={{ whiteSpace: 'nowrap' }}>{a.actorName}</td>
-                    <td style={{ fontSize: 13 }}>{a.summary}</td>
-                  </tr>
-                ))
+                <>
+                  <button type="submit" className="btn btn-sm btn-danger-solid">
+                    {t('saveFirebaseConfig')}
+                  </button>
+                  {isFirebaseLive && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-danger"
+                      onClick={() => setPendingFirebaseAction('clear')}
+                    >
+                      {t('clearFirebaseConfig')}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => setFirebaseEditUnlocked(false)}
+                  >
+                    {t('cancel')}
+                  </button>
+                </>
               )}
-            </tbody>
-          </table>
-        </div>
+              {fbMsg && <span className="badge badge-neutral">{fbMsg}</span>}
+            </div>
+          </form>
+        )}
       </div>
 
       {/* NEW FLOCK MODAL */}

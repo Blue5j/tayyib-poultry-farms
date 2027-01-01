@@ -34,28 +34,57 @@ export interface ExportBarProps {
   mode: 'register' | 'dashboard' | 'comparison' | 'single-log';
   selectedFlockIds?: string[];
   compact?: boolean;
+  onDark?: boolean;
 }
 
 const FONT_MONO = "'Roboto Mono', monospace";
-const SPRING_SPATIAL = 'var(--md-spring-spatial-fast, 260ms cubic-bezier(0.34, 1.45, 0.64, 1))';
-const SPRING_EFFECTS = 'var(--md-spring-effects-fast, 150ms cubic-bezier(0.2, 0, 0, 1))';
+const SPRING_SPATIAL = '260ms cubic-bezier(0.34, 1.45, 0.64, 1)';
+const SPRING_EFFECTS = '150ms cubic-bezier(0.2, 0, 0, 1)';
+
+const EXPORT_KEYFRAMES = `
+@keyframes tpfMenuPop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.tpf-export-btn {
+  transition: transform ${SPRING_SPATIAL}, background-color ${SPRING_EFFECTS}, border-radius ${SPRING_SPATIAL}, box-shadow ${SPRING_EFFECTS};
+}
+.tpf-export-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+.tpf-export-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tpf-export-btn, .tpf-export-popover {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+`;
 
 const pillButtonBase: React.CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
-  gap: 7,
-  padding: '0 14px',
-  height: 38,
-  backgroundColor: 'var(--md-sys-color-surface-container-high, #E2EAE4)',
-  color: 'var(--md-sys-color-on-surface, #181D1A)',
-  border: 'none',
+  gap: 6,
+  padding: '0 13px',
+  height: 36,
+  backgroundColor: '#FFFFFF',
+  color: '#181D1A',
+  border: '1px solid #E2E5DF',
   borderRadius: 9999,
-  fontSize: 13,
-  fontWeight: 500,
+  fontSize: 12.5,
+  fontWeight: 600,
   cursor: 'pointer',
   whiteSpace: 'nowrap',
   lineHeight: 1,
-  transition: `background-color ${SPRING_EFFECTS}, border-radius ${SPRING_SPATIAL}, transform ${SPRING_SPATIAL}`,
 };
 
 export const ExportBar: React.FC<ExportBarProps> = ({
@@ -64,6 +93,7 @@ export const ExportBar: React.FC<ExportBarProps> = ({
   mode,
   selectedFlockIds,
   compact = false,
+  onDark = false,
 }) => {
   const {
     flocks,
@@ -95,13 +125,13 @@ export const ExportBar: React.FC<ExportBarProps> = ({
   const computePopoverCoords = useCallback(() => {
     if (!triggerBtnRef.current || typeof window === 'undefined') return;
     const rect = triggerBtnRef.current.getBoundingClientRect();
-    const menuWidth = 228;
-    const estimatedHeight = 250;
+    const menuWidth = 232;
+    const estimatedHeight = 256;
     const spaceBelow = window.innerHeight - rect.bottom;
     const flipUp = spaceBelow < estimatedHeight && rect.top > estimatedHeight;
     const top = flipUp
-      ? Math.max(12, rect.top - estimatedHeight - 6)
-      : Math.min(rect.bottom + 6, window.innerHeight - estimatedHeight - 12);
+      ? Math.max(12, rect.top - estimatedHeight - 8)
+      : Math.min(rect.bottom + 8, window.innerHeight - estimatedHeight - 12);
 
     const isRtl = document.documentElement.dir === 'rtl';
     const rawLeft = isRtl ? rect.left : rect.right - menuWidth;
@@ -139,7 +169,6 @@ export const ExportBar: React.FC<ExportBarProps> = ({
     };
   }, [menuOpen, computePopoverCoords]);
 
-  // Resolve target flock & optional single log
   const resolveSingleLogTarget = (): {
     flock: Flock | undefined;
     computedLog: ComputedDailyLog | undefined;
@@ -295,23 +324,18 @@ export const ExportBar: React.FC<ExportBarProps> = ({
     if (primary) {
       return {
         ...pillButtonBase,
-        backgroundColor: sheetsLoading
-          ? 'var(--md-sys-color-surface-container-highest, #DAE4DD)'
-          : hovered
-          ? 'var(--md-sys-color-secondary-container, #CBE9DA)'
-          : 'var(--md-sys-color-primary-container, #A7F3D0)',
-        color: 'var(--md-sys-color-on-primary-container, #002116)',
-        fontWeight: 600,
-        borderRadius: hovered ? 14 : 9999,
+        backgroundColor: sheetsLoading ? '#E5EBE7' : hovered ? '#D1FAE5' : '#ECFDF5',
+        border: '1px solid #A7F3D0',
+        color: '#065F46',
+        borderRadius: hovered ? 12 : 9999,
         opacity: isDisabled ? 0.45 : 1,
       };
     }
     return {
       ...pillButtonBase,
-      backgroundColor: hovered
-        ? 'var(--md-sys-color-surface-container-highest, #DAE4DD)'
-        : 'var(--md-sys-color-surface-container-high, #E2EAE4)',
-      borderRadius: hovered ? 14 : 9999,
+      backgroundColor: hovered ? '#F4F5F0' : '#FFFFFF',
+      borderColor: hovered ? '#CBD2C9' : '#E2E5DF',
+      borderRadius: hovered ? 12 : 9999,
       opacity: isDisabled ? 0.45 : 1,
     };
   };
@@ -325,11 +349,12 @@ export const ExportBar: React.FC<ExportBarProps> = ({
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 10,
-            padding: '10px 14px',
-            backgroundColor: 'var(--md-sys-color-primary-container, #A7F3D0)',
-            borderRadius: 16,
-            color: 'var(--md-sys-color-on-primary-container, #002116)',
-            fontSize: 13,
+            padding: '8px 12px',
+            backgroundColor: '#ECFDF5',
+            border: '1px solid #A7F3D0',
+            borderRadius: 12,
+            color: '#065F46',
+            fontSize: 12.5,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -342,7 +367,7 @@ export const ExportBar: React.FC<ExportBarProps> = ({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 4,
-                color: 'var(--md-sys-color-primary, #0D6E52)',
+                color: '#0A4D3C',
                 fontWeight: 700,
                 textDecoration: 'underline',
                 fontFamily: FONT_MONO,
@@ -366,7 +391,7 @@ export const ExportBar: React.FC<ExportBarProps> = ({
               display: 'inline-flex',
             }}
           >
-            <X size={15} />
+            <X size={14} />
           </button>
         </div>
       )}
@@ -378,11 +403,12 @@ export const ExportBar: React.FC<ExportBarProps> = ({
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 10,
-            padding: '10px 14px',
-            backgroundColor: 'var(--md-sys-color-secondary-container, #CBE9DA)',
-            borderRadius: 16,
-            color: 'var(--md-sys-color-on-secondary-container, #052017)',
-            fontSize: 13,
+            padding: '8px 12px',
+            backgroundColor: '#ECFDF5',
+            border: '1px solid #A7F3D0',
+            borderRadius: 12,
+            color: '#065F46',
+            fontSize: 12.5,
           }}
         >
           <span>{feedbackMsg}</span>
@@ -400,7 +426,7 @@ export const ExportBar: React.FC<ExportBarProps> = ({
               display: 'inline-flex',
             }}
           >
-            <X size={15} />
+            <X size={14} />
           </button>
         </div>
       )}
@@ -413,11 +439,12 @@ export const ExportBar: React.FC<ExportBarProps> = ({
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 10,
-            padding: '10px 14px',
-            backgroundColor: 'var(--md-sys-color-error-container, #FFDAD6)',
-            borderRadius: 16,
-            color: 'var(--md-sys-color-on-error-container, #410002)',
-            fontSize: 13,
+            padding: '8px 12px',
+            backgroundColor: '#FEF2F2',
+            border: '1px solid #FECACA',
+            borderRadius: 12,
+            color: '#B91C1C',
+            fontSize: 12.5,
           }}
         >
           <span>{errorMsg}</span>
@@ -435,14 +462,13 @@ export const ExportBar: React.FC<ExportBarProps> = ({
               display: 'inline-flex',
             }}
           >
-            <X size={15} />
+            <X size={14} />
           </button>
         </div>
       )}
     </>
   );
 
-  // Compact inline popover mode for per-log export in Register / Recent Entries / Manage Logs
   if (compact) {
     const menuItemStyle: React.CSSProperties = {
       display: 'flex',
@@ -453,14 +479,30 @@ export const ExportBar: React.FC<ExportBarProps> = ({
       border: 'none',
       borderRadius: 12,
       backgroundColor: 'transparent',
-      color: 'var(--md-sys-color-on-surface, #181D1A)',
+      color: '#181D1A',
       fontSize: 13,
       fontWeight: 500,
       cursor: 'pointer',
       textAlign: 'start',
       whiteSpace: 'nowrap',
-      transition: `background-color ${SPRING_EFFECTS}`,
+      transition: `background-color ${SPRING_EFFECTS}, transform ${SPRING_SPATIAL}`,
     };
+
+    const triggerBg = onDark
+      ? menuOpen
+        ? '#A7F3D0'
+        : 'rgba(255, 255, 255, 0.14)'
+      : menuOpen
+      ? '#0A4D3C'
+      : '#F4F5F0';
+
+    const triggerColor = onDark
+      ? menuOpen
+        ? '#063B2D'
+        : '#FFFFFF'
+      : menuOpen
+      ? '#FFFFFF'
+      : '#181D1A';
 
     return (
       <div
@@ -468,9 +510,11 @@ export const ExportBar: React.FC<ExportBarProps> = ({
         className="no-print"
         style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}
       >
+        <style>{EXPORT_KEYFRAMES}</style>
         <button
           ref={triggerBtnRef}
           type="button"
+          className="tpf-export-btn"
           disabled={isDisabled}
           onClick={(e) => {
             e.stopPropagation();
@@ -483,28 +527,30 @@ export const ExportBar: React.FC<ExportBarProps> = ({
           style={{
             display: 'inline-flex',
             alignItems: 'center',
-            gap: 5,
-            padding: '0 12px',
-            height: 32,
-            border: 'none',
+            gap: 6,
+            padding: '0 13px',
+            height: 34,
+            border: onDark ? '1px solid rgba(255,255,255,0.22)' : '1px solid #E2E5DF',
             borderRadius: menuOpen ? 10 : 9999,
-            backgroundColor: menuOpen
-              ? 'var(--md-sys-color-primary-container, #A7F3D0)'
-              : 'var(--md-sys-color-surface-container-high, #E2EAE4)',
-            color: menuOpen
-              ? 'var(--md-sys-color-on-primary-container, #002116)'
-              : 'var(--md-sys-color-on-surface, #181D1A)',
+            backgroundColor: triggerBg,
+            color: triggerColor,
             fontSize: 12,
-            fontWeight: menuOpen ? 700 : 500,
+            fontWeight: 600,
             cursor: isDisabled ? 'not-allowed' : 'pointer',
             opacity: isDisabled ? 0.45 : 1,
             whiteSpace: 'nowrap',
-            transition: `background-color ${SPRING_EFFECTS}, border-radius ${SPRING_SPATIAL}`,
           }}
         >
-          <Download size={13} strokeWidth={2} />
+          <Download size={13} strokeWidth={2.2} />
           <span>{t('exportLogMenu')}</span>
-          <ChevronDown size={13} strokeWidth={2} />
+          <ChevronDown
+            size={13}
+            strokeWidth={2.2}
+            style={{
+              transform: menuOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+              transition: `transform ${SPRING_SPATIAL}`,
+            }}
+          />
         </button>
 
         {menuOpen &&
@@ -514,20 +560,23 @@ export const ExportBar: React.FC<ExportBarProps> = ({
             <div
               ref={popoverRef}
               role="menu"
+              className="tpf-export-popover"
               onClick={(e) => e.stopPropagation()}
               style={{
                 position: 'fixed',
                 top: popoverCoords.top,
                 left: popoverCoords.left,
                 zIndex: 9999,
-                width: 228,
+                width: 232,
                 padding: 8,
-                backgroundColor: 'var(--md-sys-color-surface-container-lowest, #FFFFFF)',
-                borderRadius: 20,
-                boxShadow: '0 8px 28px rgba(13, 40, 30, 0.18)',
+                backgroundColor: '#FFFFFF',
+                border: '1px solid #E2E5DF',
+                borderRadius: 18,
+                boxShadow: '0 12px 32px rgba(10, 77, 60, 0.18)',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 3,
+                animation: 'tpfMenuPop 200ms cubic-bezier(0.34, 1.45, 0.64, 1)',
               }}
             >
               {targetLog && (
@@ -536,8 +585,10 @@ export const ExportBar: React.FC<ExportBarProps> = ({
                     padding: '4px 10px 6px',
                     fontSize: 11,
                     fontWeight: 600,
-                    color: 'var(--md-sys-color-on-surface-variant, #414944)',
+                    color: '#5F6368',
                     fontFamily: FONT_MONO,
+                    borderBottom: '1px solid #F0F2ED',
+                    marginBottom: 2,
                   }}
                 >
                   {targetLog.date} · {t('dayLabel')} {targetLog.flockAgeDay}
@@ -547,17 +598,15 @@ export const ExportBar: React.FC<ExportBarProps> = ({
               <button
                 type="button"
                 role="menuitem"
+                className="tpf-export-btn"
                 onClick={handleGoogleSheets}
                 disabled={sheetsLoading}
                 onMouseEnter={() => setHoveredBtn('c-sheets')}
                 onMouseLeave={() => setHoveredBtn(null)}
                 style={{
                   ...menuItemStyle,
-                  backgroundColor:
-                    hoveredBtn === 'c-sheets'
-                      ? 'var(--md-sys-color-primary-container, #A7F3D0)'
-                      : 'var(--md-sys-color-surface-container-low, #F0F5F1)',
-                  color: 'var(--md-sys-color-on-primary-container, #002116)',
+                  backgroundColor: hoveredBtn === 'c-sheets' ? '#D1FAE5' : '#ECFDF5',
+                  color: '#065F46',
                   fontWeight: 600,
                 }}
               >
@@ -568,72 +617,64 @@ export const ExportBar: React.FC<ExportBarProps> = ({
               <button
                 type="button"
                 role="menuitem"
+                className="tpf-export-btn"
                 onClick={handleWhatsApp}
                 onMouseEnter={() => setHoveredBtn('c-wa')}
                 onMouseLeave={() => setHoveredBtn(null)}
                 style={{
                   ...menuItemStyle,
-                  backgroundColor:
-                    hoveredBtn === 'c-wa'
-                      ? 'var(--md-sys-color-surface-container-high, #E2EAE4)'
-                      : 'transparent',
+                  backgroundColor: hoveredBtn === 'c-wa' ? '#F4F5F0' : 'transparent',
                 }}
               >
-                <MessageSquare size={15} strokeWidth={2} style={{ color: 'var(--md-sys-color-primary, #0D6E52)' }} />
+                <MessageSquare size={15} strokeWidth={2} style={{ color: '#059669' }} />
                 <span>{t('exportWhatsApp')}</span>
               </button>
 
               <button
                 type="button"
                 role="menuitem"
+                className="tpf-export-btn"
                 onClick={handleExcel}
                 onMouseEnter={() => setHoveredBtn('c-xlsx')}
                 onMouseLeave={() => setHoveredBtn(null)}
                 style={{
                   ...menuItemStyle,
-                  backgroundColor:
-                    hoveredBtn === 'c-xlsx'
-                      ? 'var(--md-sys-color-surface-container-high, #E2EAE4)'
-                      : 'transparent',
+                  backgroundColor: hoveredBtn === 'c-xlsx' ? '#F4F5F0' : 'transparent',
                 }}
               >
-                <Table size={15} strokeWidth={2} style={{ color: 'var(--md-sys-color-secondary, #486358)' }} />
+                <Table size={15} strokeWidth={2} style={{ color: '#D97706' }} />
                 <span>{t('exportExcel')}</span>
               </button>
 
               <button
                 type="button"
                 role="menuitem"
+                className="tpf-export-btn"
                 onClick={handleCsv}
                 onMouseEnter={() => setHoveredBtn('c-csv')}
                 onMouseLeave={() => setHoveredBtn(null)}
                 style={{
                   ...menuItemStyle,
-                  backgroundColor:
-                    hoveredBtn === 'c-csv'
-                      ? 'var(--md-sys-color-surface-container-high, #E2EAE4)'
-                      : 'transparent',
+                  backgroundColor: hoveredBtn === 'c-csv' ? '#F4F5F0' : 'transparent',
                 }}
               >
-                <FileDown size={15} strokeWidth={2} style={{ color: 'var(--md-sys-color-secondary, #486358)' }} />
+                <FileDown size={15} strokeWidth={2} style={{ color: '#4B5563' }} />
                 <span>{t('exportCsv')}</span>
               </button>
 
               <button
                 type="button"
                 role="menuitem"
+                className="tpf-export-btn"
                 onClick={handlePrint}
                 onMouseEnter={() => setHoveredBtn('c-print')}
                 onMouseLeave={() => setHoveredBtn(null)}
                 style={{
                   ...menuItemStyle,
-                  backgroundColor:
-                    hoveredBtn === 'c-print'
-                      ? 'var(--md-sys-color-surface-container-high, #E2EAE4)'
-                      : 'transparent',
+                  backgroundColor: hoveredBtn === 'c-print' ? '#F4F5F0' : 'transparent',
                 }}
               >
-                <Printer size={15} strokeWidth={2} style={{ color: 'var(--md-sys-color-secondary, #486358)' }} />
+                <Printer size={15} strokeWidth={2} style={{ color: '#4B5563' }} />
                 <span>{t('exportPrint')}</span>
               </button>
 
@@ -651,6 +692,7 @@ export const ExportBar: React.FC<ExportBarProps> = ({
 
   return (
     <div className="no-print" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <style>{EXPORT_KEYFRAMES}</style>
       <div
         role="toolbar"
         aria-label="Export actions"
@@ -658,72 +700,75 @@ export const ExportBar: React.FC<ExportBarProps> = ({
           display: 'flex',
           flexWrap: 'wrap',
           alignItems: 'center',
-          gap: 8,
+          gap: 6,
         }}
       >
         <button
           type="button"
+          className="tpf-export-btn"
           onClick={handleGoogleSheets}
           disabled={isDisabled || sheetsLoading}
           onMouseEnter={() => setHoveredBtn('sheets')}
           onMouseLeave={() => setHoveredBtn(null)}
           style={getPillStyle('sheets', true)}
         >
-          <FileSpreadsheet size={15} strokeWidth={2} />
+          <FileSpreadsheet size={14} strokeWidth={2} />
           <span>{sheetsLoading ? t('exporting') : t('exportGoogleSheets')}</span>
         </button>
 
         <button
           type="button"
+          className="tpf-export-btn"
           onClick={handleWhatsApp}
           disabled={isDisabled}
           onMouseEnter={() => setHoveredBtn('wa')}
           onMouseLeave={() => setHoveredBtn(null)}
           style={getPillStyle('wa')}
         >
-          <MessageSquare size={15} strokeWidth={2} style={{ color: 'var(--md-sys-color-primary, #0D6E52)' }} />
+          <MessageSquare size={14} strokeWidth={2} style={{ color: '#059669' }} />
           <span>{t('exportWhatsApp')}</span>
         </button>
 
         <button
           type="button"
+          className="tpf-export-btn"
           onClick={handleExcel}
           disabled={isDisabled}
           onMouseEnter={() => setHoveredBtn('xlsx')}
           onMouseLeave={() => setHoveredBtn(null)}
           style={getPillStyle('xlsx')}
         >
-          <Table size={15} strokeWidth={2} style={{ color: 'var(--md-sys-color-secondary, #486358)' }} />
+          <Table size={14} strokeWidth={2} style={{ color: '#D97706' }} />
           <span>{t('exportExcel')}</span>
         </button>
 
         <button
           type="button"
+          className="tpf-export-btn"
           onClick={handleCsv}
           disabled={isDisabled}
           onMouseEnter={() => setHoveredBtn('csv')}
           onMouseLeave={() => setHoveredBtn(null)}
           style={getPillStyle('csv')}
         >
-          <FileDown size={15} strokeWidth={2} style={{ color: 'var(--md-sys-color-secondary, #486358)' }} />
+          <FileDown size={14} strokeWidth={2} style={{ color: '#4B5563' }} />
           <span>{t('exportCsv')}</span>
         </button>
 
         <button
           type="button"
+          className="tpf-export-btn"
           onClick={handlePrint}
           onMouseEnter={() => setHoveredBtn('print')}
           onMouseLeave={() => setHoveredBtn(null)}
           style={{
             ...pillButtonBase,
-            backgroundColor:
-              hoveredBtn === 'print'
-                ? 'var(--md-sys-color-surface-container-highest, #DAE4DD)'
-                : 'var(--md-sys-color-surface-container-high, #E2EAE4)',
-            borderRadius: hoveredBtn === 'print' ? 14 : 9999,
+            backgroundColor: hoveredBtn === 'print' ? '#F4F5F0' : '#FFFFFF',
+            borderColor: hoveredBtn === 'print' ? '#CBD2C9' : '#E2E5DF',
+            borderRadius: hoveredBtn === 'print' ? 12 : 9999,
           }}
         >
-          <Printer size={15} strokeWidth={2} style={{ color: 'var(--md-sys-color-secondary, #486358)' }} />
+          <Printer size={14} strokeWidth={2} style={{ color: '#4B5563' }} />
           <span>{t('exportPrint')}</span>
         </button>
       </div>

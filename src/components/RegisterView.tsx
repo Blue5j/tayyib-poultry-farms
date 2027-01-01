@@ -107,7 +107,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
   }
 
   return (
-    <div>
+    <div className="view-enter">
       {/* Controls & Export Strip */}
       <div className="ledger-panel no-print">
         <div className="ledger-panel-header">

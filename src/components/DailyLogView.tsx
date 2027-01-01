@@ -2,10 +2,18 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Calendar,
-  CheckCircle2,
+  ChevronDown,
   Clock,
+  CloudRain,
+  HeartPulse,
+  MessageSquarePlus,
   MessageSquareShare,
+  Pill,
   Save,
+  Smile,
+  Syringe,
+  Thermometer,
+  Wheat,
 } from 'lucide-react';
 import {
   computeFlockAgeDay,
@@ -23,6 +31,22 @@ interface DailyLogViewProps {
   onClearInitialDate?: () => void;
   onGoToAdmin?: () => void;
 }
+
+const HEALTH_ICONS: Record<HealthTag, React.ReactNode> = {
+  normal: <Smile size={15} />,
+  illness: <Thermometer size={15} />,
+  medicine: <Pill size={15} />,
+  vaccine: <Syringe size={15} />,
+  weather: <CloudRain size={15} />,
+};
+
+const SPARK_VECTORS = [
+  { tx: '-18px', ty: '-16px', color: '#059669' },
+  { tx: '18px', ty: '-16px', color: '#D97706' },
+  { tx: '-22px', ty: '4px', color: '#34D399' },
+  { tx: '22px', ty: '4px', color: '#0A4D3C' },
+  { tx: '0px', ty: '-22px', color: '#F59E0B' },
+];
 
 export const DailyLogView: React.FC<DailyLogViewProps> = ({
   initialDate,
@@ -65,10 +89,16 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
   const [healthTags, setHealthTags] = useState<HealthTag[]>(['normal']);
   const [remarks, setRemarks] = useState<string>('');
 
+  // Progressive disclosure toggles (keep secondary clutter tucked away)
+  const [showMissingDates, setShowMissingDates] = useState(false);
+  const [showRemarksBox, setShowRemarksBox] = useState(false);
+  const [showRecentEntries, setShowRecentEntries] = useState(true);
+
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [statusMessage, setStatusMessage] = useState<{
+    id: number;
     type: 'approved' | 'queued';
     text: string;
     logDate: string;
@@ -81,7 +111,6 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
     }
   }, [initialDate, onClearInitialDate]);
 
-  // Populate form when flock or date matches an existing log
   const existingForDate: ComputedDailyLog | undefined = useMemo(
     () => computedLogs.find((l) => l.date === logDate),
     [computedLogs, logDate]
@@ -101,6 +130,9 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
         existingForDate.healthTags.length > 0 ? existingForDate.healthTags : ['normal']
       );
       setRemarks(existingForDate.remarks || '');
+      if (existingForDate.remarks?.trim()) {
+        setShowRemarksBox(true);
+      }
     } else {
       setDayFeedStr('');
       setNightFeedStr('');
@@ -113,7 +145,22 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
     setWarnings([]);
   }, [existingForDate, selectedFlockId, logDate]);
 
-  // Live calculations for the selected date
+  // Tactile stepper helpers
+  const stepFeed = (setter: React.Dispatch<React.SetStateAction<string>>, current: string, delta: number) => {
+    const base = current.trim() === '' ? 0 : Number(current);
+    const safe = Number.isFinite(base) ? base : 0;
+    const next = Math.max(0, roundTo(safe + delta, 2));
+    setter(String(next));
+  };
+
+  const stepMort = (setter: React.Dispatch<React.SetStateAction<string>>, current: string, delta: number) => {
+    const base = current.trim() === '' ? 0 : Number(current);
+    const safe = Number.isFinite(base) ? base : 0;
+    const next = Math.max(0, Math.round(safe + delta));
+    setter(String(next));
+  };
+
+  // Live calculations
   const bagWeightKg = settings.feedBagWeightKg || selectedFlock?.bagWeightKg || 50;
   const parsedDayFeed = dayFeedStr.trim() === '' ? 0 : Number(dayFeedStr);
   const parsedNightFeed = nightFeedStr.trim() === '' ? 0 : Number(nightFeedStr);
@@ -122,7 +169,10 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
 
   const parsedDayMort = dayMortStr.trim() === '' ? null : Number(dayMortStr);
   const parsedNightMort = nightMortStr.trim() === '' ? null : Number(nightMortStr);
-  const safeDayMort = parsedDayMort !== null && Number.isFinite(parsedDayMort) && parsedDayMort >= 0 ? parsedDayMort : 0;
+  const safeDayMort =
+    parsedDayMort !== null && Number.isFinite(parsedDayMort) && parsedDayMort >= 0
+      ? parsedDayMort
+      : 0;
   const safeNightMort =
     parsedNightMort !== null && Number.isFinite(parsedNightMort) && parsedNightMort >= 0
       ? parsedNightMort
@@ -149,9 +199,15 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
   const liveRemainingBirds = selectedFlock ? selectedFlock.initialBirdCount - liveCumMort : 0;
   const mortExceedsRemaining = selectedFlock ? dailyMort24h > openingBirds : false;
 
+  const survivalPct =
+    selectedFlock && selectedFlock.initialBirdCount > 0
+      ? roundTo(Math.max(0, (liveRemainingBirds / selectedFlock.initialBirdCount) * 100), 2)
+      : 100;
+
   const ageDay = selectedFlock
     ? computeFlockAgeDay(selectedFlock.placementDate, logDate, settings.placementIsDayOne)
     : 0;
+  const cycleProgressPct = Math.min(100, Math.max(4, Math.round((Math.max(1, ageDay) / 35) * 100)));
 
   const ml = settings.mortalityLabels;
   const mortLabel1 = language === 'ur' ? ml.col1Ur : ml.col1En;
@@ -161,9 +217,7 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
 
   const toggleHealthTag = (tag: HealthTag) => {
     setHealthTags((prev) => {
-      if (tag === 'normal') {
-        return ['normal'];
-      }
+      if (tag === 'normal') return ['normal'];
       const withoutNormal = prev.filter((item) => item !== 'normal');
       if (withoutNormal.includes(tag)) {
         const next = withoutNormal.filter((item) => item !== tag);
@@ -203,6 +257,7 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
         }
         const isQueued = res.log.entryStatus === 'queued';
         setStatusMessage({
+          id: Date.now(),
           type: isQueued ? 'queued' : 'approved',
           text: isQueued ? t('queuedSuccess') : t('savedSuccess'),
           logDate: res.log.date,
@@ -225,7 +280,7 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
 
   if (!selectedFlock) {
     return (
-      <div className="ledger-panel" style={{ maxWidth: 540, margin: '28px auto' }}>
+      <div className="ledger-panel view-enter" style={{ maxWidth: 520, margin: '28px auto' }}>
         <div
           className="ledger-panel-body"
           style={{
@@ -233,25 +288,25 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
             flexDirection: 'column',
             alignItems: 'center',
             textAlign: 'center',
-            padding: '36px 24px',
+            padding: '40px 24px',
             gap: 12,
           }}
         >
           <span
             style={{
-              width: 48,
-              height: 48,
-              borderRadius: '50%',
-              backgroundColor: 'var(--brand-tonal)',
-              color: 'var(--brand)',
+              width: 52,
+              height: 52,
+              borderRadius: 18,
+              backgroundColor: 'var(--forest)',
+              color: 'var(--forest-mint)',
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <Calendar size={22} />
+            <Calendar size={24} />
           </span>
-          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>
+          <h2 style={{ margin: 0, fontSize: 19, fontWeight: 700 }}>
             {language === 'ur' ? 'ابھی تک کوئی فلاک موجود نہیں' : 'No flocks created yet'}
           </h2>
           <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-secondary)', maxWidth: 380 }}>
@@ -262,7 +317,7 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
           {onGoToAdmin && (
             <button
               type="button"
-              className="btn btn-primary btn-pill"
+              className="btn btn-primary"
               onClick={onGoToAdmin}
               style={{ marginTop: 6 }}
             >
@@ -275,9 +330,10 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
   }
 
   const recentEntries = [...computedLogs].reverse().slice(0, 10);
+  const missingCount = summary?.missingDates.length ?? 0;
 
   return (
-    <div>
+    <div className="view-enter">
       {/* First-Entry Review Notice for unpermitted employees */}
       {currentUser && !currentUser.permitted && (
         <div className="notice-box notice-warn" role="status">
@@ -289,119 +345,152 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
         </div>
       )}
 
-      {/* Missing Log Dates Strip */}
-      {summary && summary.missingDates.length > 0 && (
-        <div className="missing-strip">
-          <div className="missing-strip-title">
-            <AlertTriangle size={15} />
-            <span>
-              {t('missingDatesTitle')} ({summary.missingDates.length})
-            </span>
-          </div>
-          <div className="chip-row">
-            {summary.missingDates.slice(0, 12).map((d) => (
-              <button
-                key={d}
-                type="button"
-                className="date-chip"
-                onClick={() => setLogDate(d)}
-              >
-                {d}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Main Daily Entry Panel */}
-      <form className="ledger-panel" onSubmit={handleSubmit}>
-        <div className="ledger-panel-header">
-          <h2 className="ledger-panel-title">
-            <Calendar size={16} />
-            <span>{t('tabDailyLog')}</span>
-          </h2>
-          <span className="badge badge-neutral mono">
-            {selectedFlock.shedName} · {selectedFlock.flockNumber}
-          </span>
-        </div>
-
-        <div className="ledger-panel-body">
-          {/* Flock & Date Selector */}
-          <div className="field-grid" style={{ marginBottom: 14 }}>
-            <div className="field">
-              <label className="field-label" htmlFor="daily-flock-select">
-                {t('selectFlock')}
-              </label>
+      <form onSubmit={handleSubmit}>
+        {/* DEEP-FOREST FLOCK HERO BANNER */}
+        <section className="hero-banner">
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+            }}
+          >
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
               <select
                 id="daily-flock-select"
-                className="field-select"
+                aria-label={t('selectFlock')}
+                className="hero-select"
                 value={selectedFlock.id}
                 onChange={(e) => setSelectedFlockId(e.target.value)}
               >
                 {flocks.map((f) => (
                   <option key={f.id} value={f.id}>
-                    {f.flockNumber} — {f.shedName} ({f.status === 'active' ? t('statusActive') : t('statusClosed')})
+                    {f.flockNumber} · {f.shedName}
                   </option>
                 ))}
               </select>
-            </div>
 
-            <div className="field">
-              <label className="field-label" htmlFor="daily-date-input">
-                {t('logDate')}
-              </label>
               <input
                 id="daily-date-input"
+                aria-label={t('logDate')}
                 type="date"
-                className="field-input mono"
+                className="hero-date mono"
                 value={logDate}
                 min={selectedFlock.placementDate}
                 onChange={(e) => setLogDate(e.target.value)}
                 required
               />
             </div>
-          </div>
 
-          {/* Placement / Age / Birds Placed / Remaining Strip */}
-          <div className="kpi-strip">
-            <div className="kpi-cell">
-              <div className="kpi-label">{t('placementDate')}</div>
-              <div className="kpi-value">{selectedFlock.placementDate}</div>
-            </div>
-            <div className="kpi-cell">
-              <div className="kpi-label">{t('flockAge')}</div>
-              <div className="kpi-value">
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+              <span className="hero-pill hero-pill-mint mono">
                 {ageDay >= 1 ? `${t('dayLabel')} ${ageDay}` : '—'}
-              </div>
-            </div>
-            <div className="kpi-cell">
-              <div className="kpi-label">{t('birdsPlaced')}</div>
-              <div className="kpi-value">{selectedFlock.initialBirdCount.toLocaleString()}</div>
-            </div>
-            <div className={`kpi-cell ${liveRemainingBirds < 0 ? 'kpi-mort' : ''}`}>
-              <div className="kpi-label">{t('remainingBirds')}</div>
-              <div className="kpi-value">{liveRemainingBirds.toLocaleString()}</div>
+              </span>
+              <span className="hero-pill mono">
+                {survivalPct}% {language === 'ur' ? 'زندہ' : 'Alive'}
+              </span>
+              <span className="hero-pill mono">
+                {liveRemainingBirds.toLocaleString()} / {selectedFlock.initialBirdCount.toLocaleString()}
+              </span>
+              {missingCount > 0 && (
+                <button
+                  type="button"
+                  className="hero-pill hero-pill-amber"
+                  onClick={() => setShowMissingDates((v) => !v)}
+                  aria-expanded={showMissingDates}
+                >
+                  <AlertTriangle size={13} />
+                  <span>
+                    {missingCount} {t('missingDatesTitle')}
+                  </span>
+                  <ChevronDown
+                    size={14}
+                    className={`accordion-chevron ${showMissingDates ? 'accordion-chevron-open' : ''}`}
+                    style={{ color: 'inherit' }}
+                  />
+                </button>
+              )}
             </div>
           </div>
 
-          {existingForDate && (
-            <div className="notice-box notice-warn" style={{ padding: '8px 12px' }}>
-              <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 2 }} />
+          {/* Animated Flock Cycle Progress Bar */}
+          <div style={{ marginTop: 12 }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                fontSize: 11,
+                color: 'rgba(255,255,255,0.78)',
+                marginBottom: 4,
+              }}
+              className="mono"
+            >
               <span>
-                {t('editExistingNotice')} ({existingForDate.date})
+                {t('placementDate')}: {selectedFlock.placementDate} · {selectedFlock.breed}
+              </span>
+              <span>
+                {ageDay >= 1 ? `${t('dayLabel')} ${ageDay} / 35` : ''}
               </span>
             </div>
-          )}
-
-          {/* FEED SECTION */}
-          <div className="ledger-section section-feed">
-            <div className="ledger-section-head">
-              <span>{t('feedSection')}</span>
-              <span className="mono">1 bag = {bagWeightKg} kg</span>
+            <div className="cycle-track" aria-hidden="true">
+              <div className="cycle-fill" style={{ width: `${cycleProgressPct}%` }} />
             </div>
-            <div className="ledger-panel-body">
-              <div className="field-grid-4">
-                <div className="field">
+          </div>
+
+          {/* Tucked Missing Dates Tray (expands only when tapped) */}
+          {showMissingDates && summary && summary.missingDates.length > 0 && (
+            <div
+              style={{
+                marginTop: 14,
+                paddingTop: 12,
+                borderTop: '1px solid rgba(255,255,255,0.16)',
+              }}
+            >
+              <div className="chip-row">
+                {summary.missingDates.slice(0, 14).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    className="date-chip"
+                    onClick={() => {
+                      setLogDate(d);
+                      setShowMissingDates(false);
+                    }}
+                  >
+                    {d}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {existingForDate && (
+          <div className="notice-box notice-warn" style={{ padding: '10px 14px' }}>
+            <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 2 }} />
+            <span>
+              {t('editExistingNotice')} ({existingForDate.date})
+            </span>
+          </div>
+        )}
+
+        {/* TACTILE BIG-NUMBER ENTRY CARDS (FEED + MORTALITY) */}
+        <div className="entry-cards-grid">
+          {/* FEED FOCAL CARD (WARM GRAIN AMBER) */}
+          <section className="focal-card focal-card-accent-feed">
+            <div className="focal-card-head">
+              <h2 className="focal-card-title" style={{ color: 'var(--amber-deep)' }}>
+                <Wheat size={18} style={{ color: 'var(--amber)' }} />
+                <span>{t('feedSection')}</span>
+              </h2>
+              <span className="badge badge-warn mono">1 bag = {bagWeightKg} kg</span>
+            </div>
+
+            <div className="focal-card-body">
+              <div className="big-num-grid">
+                <div className="big-num-well">
                   <label className="field-label" htmlFor="day-feed-input">
                     {t('dayFeed')}
                   </label>
@@ -409,14 +498,42 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
                     id="day-feed-input"
                     type="text"
                     inputMode="decimal"
-                    className="field-input field-input-num"
+                    className="big-num-input"
                     value={dayFeedStr}
                     onChange={(e) => setDayFeedStr(e.target.value)}
                     placeholder="0"
                   />
+                  <div className="stepper-row">
+                    <button
+                      type="button"
+                      className="stepper-pill stepper-pill-feed"
+                      onClick={() => stepFeed(setDayFeedStr, dayFeedStr, -1)}
+                      aria-label="Decrease Day Feed by 1"
+                    >
+                      -1
+                    </button>
+                    {settings.allowPartialBags && (
+                      <button
+                        type="button"
+                        className="stepper-pill stepper-pill-feed"
+                        onClick={() => stepFeed(setDayFeedStr, dayFeedStr, 0.5)}
+                        aria-label="Increase Day Feed by 0.5"
+                      >
+                        +0.5
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="stepper-pill stepper-pill-feed"
+                      onClick={() => stepFeed(setDayFeedStr, dayFeedStr, 1)}
+                      aria-label="Increase Day Feed by 1"
+                    >
+                      +1
+                    </button>
+                  </div>
                 </div>
 
-                <div className="field">
+                <div className="big-num-well">
                   <label className="field-label" htmlFor="night-feed-input">
                     {t('nightFeed')}
                   </label>
@@ -424,51 +541,80 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
                     id="night-feed-input"
                     type="text"
                     inputMode="decimal"
-                    className="field-input field-input-num"
+                    className="big-num-input"
                     value={nightFeedStr}
                     onChange={(e) => setNightFeedStr(e.target.value)}
                     placeholder="0"
                   />
-                </div>
-
-                <div className="field">
-                  <span className="field-label">{t('dailyFeed24h')}</span>
-                  <div className="computed-box computed-box-feed">
-                    <span className="computed-val">
-                      {dailyFeed24hBags} {t('bagsShort')}
-                    </span>
-                    <span className="computed-sub">
-                      {dailyFeed24hKg.toLocaleString()} {t('kgShort')}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="field">
-                  <span className="field-label">{t('cumFeed')}</span>
-                  <div className="computed-box computed-box-feed">
-                    <span className="computed-val">
-                      {liveCumFeedBags} {t('bagsShort')}
-                    </span>
-                    <span className="computed-sub">
-                      {liveCumFeedKg.toLocaleString()} {t('kgShort')}
-                    </span>
+                  <div className="stepper-row">
+                    <button
+                      type="button"
+                      className="stepper-pill stepper-pill-feed"
+                      onClick={() => stepFeed(setNightFeedStr, nightFeedStr, -1)}
+                      aria-label="Decrease Night Feed by 1"
+                    >
+                      -1
+                    </button>
+                    {settings.allowPartialBags && (
+                      <button
+                        type="button"
+                        className="stepper-pill stepper-pill-feed"
+                        onClick={() => stepFeed(setNightFeedStr, nightFeedStr, 0.5)}
+                        aria-label="Increase Night Feed by 0.5"
+                      >
+                        +0.5
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="stepper-pill stepper-pill-feed"
+                      onClick={() => stepFeed(setNightFeedStr, nightFeedStr, 1)}
+                      aria-label="Increase Night Feed by 1"
+                    >
+                      +1
+                    </button>
                   </div>
                 </div>
               </div>
-            </div>
-          </div>
 
-          {/* 4-COLUMN MORTALITY SECTION */}
-          <div className="ledger-section section-mort">
-            <div className="ledger-section-head">
-              <span>{t('mortalitySection')}</span>
-              <span className="mono">
+              <div className="live-totals-row">
+                <div className="live-total-tile live-total-feed">
+                  <span className="live-total-label">{t('dailyFeed24h')}</span>
+                  <span key={`24h-f-${dailyFeed24hBags}`} className="live-total-num num-pop">
+                    {dailyFeed24hBags} {t('bagsShort')}
+                  </span>
+                  <span className="live-total-sub">
+                    {dailyFeed24hKg.toLocaleString()} {t('kgShort')}
+                  </span>
+                </div>
+                <div className="live-total-tile live-total-feed">
+                  <span className="live-total-label">{t('cumFeed')}</span>
+                  <span key={`cum-f-${liveCumFeedBags}`} className="live-total-num num-pop">
+                    {liveCumFeedBags} {t('bagsShort')}
+                  </span>
+                  <span className="live-total-sub">
+                    {liveCumFeedKg.toLocaleString()} {t('kgShort')}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* MORTALITY FOCAL CARD (TERRACOTTA CRIMSON) */}
+          <section className="focal-card focal-card-accent-mort">
+            <div className="focal-card-head">
+              <h2 className="focal-card-title" style={{ color: 'var(--crimson-deep)' }}>
+                <HeartPulse size={18} style={{ color: 'var(--crimson)' }} />
+                <span>{t('mortalitySection')}</span>
+              </h2>
+              <span className="badge badge-mort mono">
                 {t('remainingBirds')}: {liveRemainingBirds.toLocaleString()}
               </span>
             </div>
-            <div className="ledger-panel-body">
-              <div className="field-grid-4">
-                <div className="field">
+
+            <div className="focal-card-body">
+              <div className="big-num-grid">
+                <div className="big-num-well">
                   <label className="field-label" htmlFor="day-mort-input">
                     {mortLabel1}
                   </label>
@@ -476,14 +622,40 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
                     id="day-mort-input"
                     type="text"
                     inputMode="numeric"
-                    className="field-input field-input-num"
+                    className="big-num-input"
                     value={dayMortStr}
                     onChange={(e) => setDayMortStr(e.target.value)}
                     placeholder="—"
                   />
+                  <div className="stepper-row">
+                    <button
+                      type="button"
+                      className="stepper-pill stepper-pill-mort"
+                      onClick={() => stepMort(setDayMortStr, dayMortStr, -1)}
+                      aria-label="Decrease Day Mortality by 1"
+                    >
+                      -1
+                    </button>
+                    <button
+                      type="button"
+                      className="stepper-pill stepper-pill-mort"
+                      onClick={() => stepMort(setDayMortStr, dayMortStr, 1)}
+                      aria-label="Increase Day Mortality by 1"
+                    >
+                      +1
+                    </button>
+                    <button
+                      type="button"
+                      className="stepper-pill stepper-pill-mort"
+                      onClick={() => stepMort(setDayMortStr, dayMortStr, 5)}
+                      aria-label="Increase Day Mortality by 5"
+                    >
+                      +5
+                    </button>
+                  </div>
                 </div>
 
-                <div className="field">
+                <div className="big-num-well">
                   <label className="field-label" htmlFor="night-mort-input">
                     {mortLabel2}
                   </label>
@@ -491,31 +663,58 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
                     id="night-mort-input"
                     type="text"
                     inputMode="numeric"
-                    className="field-input field-input-num"
+                    className="big-num-input"
                     value={nightMortStr}
                     onChange={(e) => setNightMortStr(e.target.value)}
                     placeholder="—"
                   />
-                </div>
-
-                <div className="field">
-                  <span className="field-label">{mortLabel3}</span>
-                  <div className="computed-box computed-box-mort">
-                    <span className="computed-val">{dailyMort24h}</span>
-                    <span className="computed-sub">{t('birdsShort')}</span>
+                  <div className="stepper-row">
+                    <button
+                      type="button"
+                      className="stepper-pill stepper-pill-mort"
+                      onClick={() => stepMort(setNightMortStr, nightMortStr, -1)}
+                      aria-label="Decrease Night Mortality by 1"
+                    >
+                      -1
+                    </button>
+                    <button
+                      type="button"
+                      className="stepper-pill stepper-pill-mort"
+                      onClick={() => stepMort(setNightMortStr, nightMortStr, 1)}
+                      aria-label="Increase Night Mortality by 1"
+                    >
+                      +1
+                    </button>
+                    <button
+                      type="button"
+                      className="stepper-pill stepper-pill-mort"
+                      onClick={() => stepMort(setNightMortStr, nightMortStr, 5)}
+                      aria-label="Increase Night Mortality by 5"
+                    >
+                      +5
+                    </button>
                   </div>
                 </div>
+              </div>
 
-                <div className="field">
-                  <span className="field-label">{mortLabel4}</span>
-                  <div className="computed-box computed-box-mort">
-                    <span className="computed-val">{liveCumMort}</span>
-                    <span className="computed-sub">
-                      {selectedFlock.initialBirdCount > 0
-                        ? `${roundTo((liveCumMort / selectedFlock.initialBirdCount) * 100, 2)}%`
-                        : '0%'}
-                    </span>
-                  </div>
+              <div className="live-totals-row">
+                <div className="live-total-tile live-total-mort">
+                  <span className="live-total-label">{mortLabel3}</span>
+                  <span key={`24h-m-${dailyMort24h}`} className="live-total-num num-pop">
+                    {dailyMort24h}
+                  </span>
+                  <span className="live-total-sub">{t('birdsShort')}</span>
+                </div>
+                <div className="live-total-tile live-total-mort">
+                  <span className="live-total-label">{mortLabel4}</span>
+                  <span key={`cum-m-${liveCumMort}`} className="live-total-num num-pop">
+                    {liveCumMort}
+                  </span>
+                  <span className="live-total-sub">
+                    {selectedFlock.initialBirdCount > 0
+                      ? `${roundTo((liveCumMort / selectedFlock.initialBirdCount) * 100, 2)}%`
+                      : '0%'}
+                  </span>
                 </div>
               </div>
 
@@ -530,208 +729,261 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
                 </div>
               )}
             </div>
-          </div>
+          </section>
+        </div>
 
-          {/* HEALTH CHIPS & URDU REMARKS */}
-          <div className="ledger-section section-neutral">
-            <div className="ledger-section-head">
-              <span>{t('remarksSection')}</span>
+        {/* EXPRESSIVE HEALTH CHIPS + TUCKED URDU REMARKS */}
+        <div className="ledger-panel" style={{ padding: '16px 20px' }}>
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 10,
+            }}
+          >
+            <div className="chip-row">
+              {HEALTH_TAG_OPTIONS.map((opt) => {
+                const active = healthTags.includes(opt.id);
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`chip-btn chip-btn-${opt.id} ${active ? 'chip-btn-active' : ''}`}
+                    onClick={() => toggleHealthTag(opt.id)}
+                    aria-pressed={active}
+                  >
+                    {HEALTH_ICONS[opt.id]}
+                    <span>{opt.labelUr}</span>
+                    <span style={{ opacity: 0.78, fontSize: 12 }}>{opt.labelEn}</span>
+                  </button>
+                );
+              })}
             </div>
-            <div className="ledger-panel-body">
-              <div className="chip-row" style={{ marginBottom: 12 }}>
-                {HEALTH_TAG_OPTIONS.map((opt) => {
-                  const active = healthTags.includes(opt.id);
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      className={`chip-btn chip-btn-${opt.id} ${active ? 'chip-btn-active' : ''}`}
-                      onClick={() => toggleHealthTag(opt.id)}
-                      aria-pressed={active}
-                    >
-                      <span>{opt.labelUr}</span>
-                      <span style={{ opacity: 0.75, fontSize: 12 }}>{opt.labelEn}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="field">
-                <textarea
-                  id="daily-remarks-input"
-                  className="field-textarea"
-                  dir="auto"
-                  value={remarks}
-                  onChange={(e) => setRemarks(e.target.value)}
-                  placeholder={t('remarksPlaceholder')}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Errors / Warnings / Success */}
-          {errors.length > 0 && (
-            <div className="notice-box notice-mort">
-              <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
-              <div>
-                {errors.map((err, i) => (
-                  <div key={i}>{err}</div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {warnings.length > 0 && (
-            <div className="notice-box notice-warn">
-              <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
-              <div>
-                {warnings.map((w, i) => (
-                  <div key={i}>{w}</div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {statusMessage && (
-            <div
-              className={`notice-box ${
-                statusMessage.type === 'queued' ? 'notice-warn' : 'notice-feed'
-              }`}
-              role="status"
-            >
-              <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-              <div style={{ flex: 1 }}>
-                <strong>{statusMessage.text}</strong> ({statusMessage.logDate})
-              </div>
-            </div>
-          )}
-
-          {/* Action Buttons */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-            <button
-              type="submit"
-              className="btn btn-primary btn-pill"
-              disabled={saving}
-              style={{ flex: '1 1 200px' }}
-            >
-              <Save size={17} />
-              <span>{existingForDate ? t('updateEntry') : t('saveEntry')}</span>
-            </button>
 
             <button
               type="button"
-              className="btn btn-tonal btn-pill"
-              onClick={handleShareWhatsApp}
-              disabled={computedLogs.length === 0}
-              style={{ flex: '0 1 auto' }}
+              className="btn btn-sm"
+              onClick={() => setShowRemarksBox((v) => !v)}
+              aria-expanded={showRemarksBox}
             >
-              <MessageSquareShare size={17} />
-              <span>{t('shareWhatsAppToday')}</span>
+              <MessageSquarePlus size={15} />
+              <span>
+                {language === 'ur' ? 'ریمارکس شامل کریں' : 'Add Urdu Note'}
+                {remarks.trim() ? ' •' : ''}
+              </span>
             </button>
-
-            {existingForDate && (
-              <ExportBar
-                mode="single-log"
-                flockId={selectedFlock.id}
-                logId={existingForDate.id}
-                compact
-              />
-            )}
           </div>
+
+          {showRemarksBox && (
+            <div className="field" style={{ marginTop: 12 }}>
+              <textarea
+                id="daily-remarks-input"
+                className="field-textarea"
+                dir="auto"
+                value={remarks}
+                onChange={(e) => setRemarks(e.target.value)}
+                placeholder={t('remarksPlaceholder')}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Errors / Warnings / Save Celebration */}
+        {errors.length > 0 && (
+          <div className="notice-box notice-mort">
+            <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+            <div>
+              {errors.map((err, i) => (
+                <div key={i}>{err}</div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {warnings.length > 0 && (
+          <div className="notice-box notice-warn">
+            <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: 2 }} />
+            <div>
+              {warnings.map((w, i) => (
+                <div key={i}>{w}</div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {statusMessage && (
+          <div
+            key={statusMessage.id}
+            className={statusMessage.type === 'queued' ? 'notice-box notice-warn' : 'celebrate-banner'}
+            role="status"
+          >
+            {statusMessage.type === 'approved' ? (
+              <span className="celebrate-check-wrap" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                  <path className="celebrate-check-path" d="M20 6L9 17l-5-5" />
+                </svg>
+                {SPARK_VECTORS.map((s, idx) => (
+                  <span
+                    key={idx}
+                    className="spark-dot"
+                    style={
+                      {
+                        backgroundColor: s.color,
+                        '--tx': s.tx,
+                        '--ty': s.ty,
+                      } as React.CSSProperties
+                    }
+                  />
+                ))}
+              </span>
+            ) : (
+              <Clock size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+            )}
+            <div style={{ flex: 1 }}>
+              <strong>{statusMessage.text}</strong> ({statusMessage.logDate})
+            </div>
+          </div>
+        )}
+
+        {/* HERO SAVE CTA + SECONDARY ACTIONS */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 20 }}>
+          <button
+            type="submit"
+            className="btn btn-hero"
+            disabled={saving}
+            style={{ flex: '1 1 240px' }}
+          >
+            <Save size={19} />
+            <span>{existingForDate ? t('updateEntry') : t('saveEntry')}</span>
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-tonal"
+            onClick={handleShareWhatsApp}
+            disabled={computedLogs.length === 0}
+          >
+            <MessageSquareShare size={17} />
+            <span>{t('shareWhatsAppToday')}</span>
+          </button>
+
+          {existingForDate && (
+            <ExportBar
+              mode="single-log"
+              flockId={selectedFlock.id}
+              logId={existingForDate.id}
+              compact
+            />
+          )}
         </div>
       </form>
 
-      {/* RECENT ENTRIES LIST */}
-      <div className="ledger-panel">
-        <div className="ledger-panel-header">
-          <h3 className="ledger-panel-title">{t('recentEntries')}</h3>
-          <span className="mono" style={{ fontSize: 12 }}>
-            {computedLogs.length} {t('colLoggedDays')}
-          </span>
-        </div>
+      {/* RECENT ENTRIES (CLEAN COLLAPSIBLE CARD) */}
+      <div className="accordion-card">
+        <button
+          type="button"
+          className="accordion-trigger"
+          onClick={() => setShowRecentEntries((v) => !v)}
+          aria-expanded={showRecentEntries}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <h3 className="ledger-panel-title">{t('recentEntries')}</h3>
+            <span className="badge badge-neutral mono">
+              {computedLogs.length} {t('colLoggedDays')}
+            </span>
+          </div>
+          <ChevronDown
+            size={18}
+            className={`accordion-chevron ${showRecentEntries ? 'accordion-chevron-open' : ''}`}
+          />
+        </button>
 
-        <div className="table-scroll" style={{ border: 'none' }}>
-          <table className="ledger-table">
-            <thead>
-              <tr>
-                <th>{t('colDate')}</th>
-                <th>{t('colDay')}</th>
-                <th className="col-feed">{t('col24hFeed')}</th>
-                <th className="col-feed">{t('colCumFeed')}</th>
-                <th className="col-mort">{mortLabel3}</th>
-                <th className="col-mort">{mortLabel4}</th>
-                <th>{t('colRemarks')}</th>
-                <th className="no-print">{t('exportThisLog')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {recentEntries.length === 0 ? (
+        {showRecentEntries && (
+          <div className="table-scroll">
+            <table className="ledger-table">
+              <thead>
                 <tr>
-                  <td colSpan={8} style={{ textAlign: 'center', padding: 20, color: 'var(--ink-muted)' }}>
-                    {t('noLogsYet')}
-                  </td>
+                  <th>{t('colDate')}</th>
+                  <th>{t('colDay')}</th>
+                  <th className="col-feed">{t('col24hFeed')}</th>
+                  <th className="col-feed">{t('colCumFeed')}</th>
+                  <th className="col-mort">{mortLabel3}</th>
+                  <th className="col-mort">{mortLabel4}</th>
+                  <th>{t('colRemarks')}</th>
+                  <th className="no-print">{t('exportThisLog')}</th>
                 </tr>
-              ) : (
-                recentEntries.map((row) => (
-                  <tr
-                    key={row.id}
-                    className={row.entryStatus === 'queued' ? 'row-queued' : ''}
-                    onClick={() => setLogDate(row.date)}
-                    style={{ cursor: 'pointer' }}
-                    title="Click to review or edit"
-                  >
-                    <td className="mono" style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
-                      {row.date}
-                    </td>
-                    <td className="num-cell">{row.flockAgeDay}</td>
-                    <td className="num-cell">{row.dailyFeedBags}</td>
-                    <td className="num-cell" style={{ fontWeight: 700, color: 'var(--feed-text)' }}>
-                      {row.cumulativeFeedBags}
-                    </td>
-                    <td className="num-cell">{row.dailyMortality24h}</td>
-                    <td className="num-cell" style={{ fontWeight: 700, color: 'var(--mort-text)' }}>
-                      {row.cumulativeMortality}
-                    </td>
-                    <td>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: row.remarks ? 4 : 0 }}>
-                        {row.entryStatus === 'queued' && (
-                          <span className="badge badge-warn">{t('queuedBadge')}</span>
-                        )}
-                        {row.isEdited && <span className="badge badge-neutral">{t('editedBadge')}</span>}
-                        {row.isBackdated && (
-                          <span className="badge badge-warn">{t('backdatedBadge')}</span>
-                        )}
-                        {row.healthTags
-                          .filter((tg) => tg !== 'normal')
-                          .map((tg) => (
-                            <span
-                              key={tg}
-                              className={`badge ${tg === 'illness' ? 'badge-mort' : 'badge-feed'}`}
-                            >
-                              {getHealthTagLabel(tg, language)}
-                            </span>
-                          ))}
-                      </div>
-                      {row.remarks && (
-                        <div dir="auto" style={{ fontSize: 13 }}>
-                          {row.remarks}
-                        </div>
-                      )}
-                    </td>
-                    <td className="no-print" onClick={(e) => e.stopPropagation()}>
-                      <ExportBar
-                        mode="single-log"
-                        flockId={selectedFlock.id}
-                        logId={row.id}
-                        compact
-                      />
+              </thead>
+              <tbody>
+                {recentEntries.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} style={{ textAlign: 'center', padding: 22, color: 'var(--ink-muted)' }}>
+                      {t('noLogsYet')}
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                ) : (
+                  recentEntries.map((row) => (
+                    <tr
+                      key={row.id}
+                      className={row.entryStatus === 'queued' ? 'row-queued' : ''}
+                      onClick={() => setLogDate(row.date)}
+                      style={{ cursor: 'pointer' }}
+                      title="Click to review or edit"
+                    >
+                      <td className="mono" style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
+                        {row.date}
+                      </td>
+                      <td className="num-cell">{row.flockAgeDay}</td>
+                      <td className="num-cell">{row.dailyFeedBags}</td>
+                      <td className="num-cell" style={{ fontWeight: 700, color: 'var(--amber-deep)' }}>
+                        {row.cumulativeFeedBags}
+                      </td>
+                      <td className="num-cell">{row.dailyMortality24h}</td>
+                      <td className="num-cell" style={{ fontWeight: 700, color: 'var(--crimson)' }}>
+                        {row.cumulativeMortality}
+                      </td>
+                      <td>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: row.remarks ? 4 : 0 }}>
+                          {row.entryStatus === 'queued' && (
+                            <span className="badge badge-warn">{t('queuedBadge')}</span>
+                          )}
+                          {row.isEdited && <span className="badge badge-neutral">{t('editedBadge')}</span>}
+                          {row.isBackdated && (
+                            <span className="badge badge-warn">{t('backdatedBadge')}</span>
+                          )}
+                          {row.healthTags
+                            .filter((tg) => tg !== 'normal')
+                            .map((tg) => (
+                              <span
+                                key={tg}
+                                className={`badge ${tg === 'illness' ? 'badge-mort' : 'badge-feed'}`}
+                              >
+                                {getHealthTagLabel(tg, language)}
+                              </span>
+                            ))}
+                        </div>
+                        {row.remarks && (
+                          <div dir="auto" style={{ fontSize: 13 }}>
+                            {row.remarks}
+                          </div>
+                        )}
+                      </td>
+                      <td className="no-print" onClick={(e) => e.stopPropagation()}>
+                        <ExportBar
+                          mode="single-log"
+                          flockId={selectedFlock.id}
+                          logId={row.id}
+                          compact
+                        />
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );
