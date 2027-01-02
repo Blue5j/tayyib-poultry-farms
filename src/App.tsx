@@ -12,6 +12,7 @@ import { DailyLogView } from './components/DailyLogView';
 import { AppNavigation, Header } from './components/Header';
 import { ReferenceViewer } from './components/ReferenceViewer';
 import { RegisterView } from './components/RegisterView';
+import { UpdatesBoard } from './components/UpdatesBoard';
 
 const FarmAppShell: React.FC = () => {
   const {
@@ -106,6 +107,8 @@ const FarmAppShell: React.FC = () => {
       />
 
       <ReferenceViewer />
+
+      <UpdatesBoard />
 
       {/* In-app Incoming Message Toast when off-tab */}
       {latestIncomingMessage &&

@@ -3021,6 +3021,207 @@ a:focus:not(:focus-visible) {
 }
 
 /* ==========================================================================
+   FLOATING RINGING BELL, UPDATES BOARD, VERSION TRACKER & MANAGER HOVER
+   ========================================================================== */
+
+@keyframes updatesBellRing {
+  0%, 62%, 100% {
+    transform: rotate(0deg) scale(1);
+  }
+  68% {
+    transform: rotate(16deg) scale(1.08);
+  }
+  74% {
+    transform: rotate(-16deg) scale(1.08);
+  }
+  80% {
+    transform: rotate(12deg) scale(1.05);
+  }
+  86% {
+    transform: rotate(-10deg) scale(1.04);
+  }
+  92% {
+    transform: rotate(5deg) scale(1.01);
+  }
+}
+
+@keyframes updatesWavePulse {
+  0%, 60%, 100% {
+    opacity: 0;
+  }
+  70%, 88% {
+    opacity: 1;
+  }
+}
+
+.updates-bell-fab {
+  position: fixed;
+  right: 20px;
+  bottom: 24px;
+  z-index: 900;
+  width: 58px;
+  height: 58px;
+  border-radius: var(--md-shape-pill);
+  border: 2px solid #fde047;
+  background-color: var(--forest);
+  color: #ffffff;
+  box-shadow: 0 10px 26px rgba(10, 77, 60, 0.34);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform var(--md-spring-spatial-fast), background-color var(--md-spring-effects-fast);
+}
+
+.updates-bell-fab:hover {
+  background-color: var(--forest-mid);
+  transform: translateY(-2px) scale(1.05);
+}
+
+.updates-bell-fab:active {
+  transform: scale(0.94);
+}
+
+.updates-bell-svg {
+  transform-origin: 16px 5px;
+  animation: updatesBellRing 3s ease-in-out infinite;
+}
+
+.updates-bell-wave {
+  animation: updatesWavePulse 3s ease-in-out infinite;
+}
+
+.updates-bell-dot {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background-color: #ef4444;
+  border: 2px solid var(--forest);
+}
+
+@media (max-width: 899px) {
+  .updates-bell-fab {
+    right: 16px;
+    bottom: 92px;
+  }
+}
+
+.updates-board-box {
+  max-width: 580px;
+  width: 100%;
+  border-radius: 28px;
+}
+
+.updates-board-head {
+  padding: 22px 24px 16px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.updates-close-pill {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: var(--md-shape-pill);
+  flex-shrink: 0;
+}
+
+.updates-board-sep {
+  margin: 0;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+
+.updates-board-body {
+  padding: 18px 24px 26px;
+}
+
+.updates-bullet-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.updates-bullet-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.updates-bullet-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--forest);
+  margin-top: 7px;
+  flex-shrink: 0;
+}
+
+.version-tracker-footer {
+  display: flex;
+  justify-content: center;
+  padding: 12px 0 8px;
+}
+
+.version-row {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background-color: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+}
+
+/* Manager Calendar Hover Popover (All Supervisors on Non-Grey Days) */
+.cal-sup-popover {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 200px;
+  max-width: 260px;
+  background-color: var(--bg-surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 10px 12px;
+  box-shadow: var(--shadow-lift);
+  z-index: 90;
+  pointer-events: none;
+  animation: viewEnter 160ms ease-out both;
+}
+
+.cal-sup-popover-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  margin-bottom: 6px;
+}
+
+.cal-sup-popover-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cal-sup-popover-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+
+/* ==========================================================================
    PRINT / PDF LAYOUT
    ========================================================================== */
 

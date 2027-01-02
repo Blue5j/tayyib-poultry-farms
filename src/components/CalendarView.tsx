@@ -46,10 +46,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onSelectDateForLog }
 
   const isSupervisor = currentUser?.role === 'Supervisor';
   const supervisors = useMemo(
-    () => users.filter((u) => u.role === 'Supervisor'),
+    () => users.filter((u) => (u.role ?? 'Supervisor') === 'Supervisor'),
     [users]
   );
   const [selectedSupervisorUid, setSelectedSupervisorUid] = useState<string>('all');
+  const [hoveredDayIso, setHoveredDayIso] = useState<string | null>(null);
 
   // Filter logs & streak according to role:
   // - Supervisors see their own logging streak & farm schedule
@@ -211,61 +212,63 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onSelectDateForLog }
         </div>
       )}
 
-      {/* STREAK HERO CARD (Hen Mascot IN FRONT OF the big streak number!) */}
-      <section
-        className={`streak-hero-card ${streak.isReset ? 'streak-hero-reset' : ''}`}
-      >
-        <div className="streak-hero-left">
-          <div className="streak-hero-stage">
-            <span className="streak-hero-num mono">{streak.currentStreak}</span>
-            <div className="streak-hero-hen">
-              <HenMascot
-                mood={henMood}
-                size={96}
-                flapping={!streak.isReset && streak.currentStreak > 0}
-                speedMs={Math.max(200, 380 - streak.tier * 30)}
-              />
+      {/* STREAK HERO CARD — ONLY shown for Supervisor users (removed for Manager/non-Supervisor!) */}
+      {isSupervisor && (
+        <section
+          className={`streak-hero-card ${streak.isReset ? 'streak-hero-reset' : ''}`}
+        >
+          <div className="streak-hero-left">
+            <div className="streak-hero-stage">
+              <span className="streak-hero-num mono">{streak.currentStreak}</span>
+              <div className="streak-hero-hen">
+                <HenMascot
+                  mood={henMood}
+                  size={96}
+                  flapping={!streak.isReset && streak.currentStreak > 0}
+                  speedMs={Math.max(200, 380 - streak.tier * 30)}
+                />
+              </div>
+            </div>
+
+            <div>
+              {streak.isReset ? (
+                <>
+                  <span className="badge badge-mort" style={{ marginBottom: 6 }}>
+                    {t('streakResetTitle')}
+                  </span>
+                  <h2 style={{ margin: '0 0 4px', fontSize: 20, fontWeight: 800 }}>
+                    0 {t('streakDaysLabel')}
+                  </h2>
+                  <p style={{ margin: 0, fontSize: 13, opacity: 0.9, maxWidth: 420 }}>
+                    {t('streakResetBody')}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
+                    <span className="hero-pill hero-pill-mint">
+                      {streak.tier >= 3 ? <Trophy size={13} /> : <Flame size={13} />}
+                      <span>{tierName}</span>
+                    </span>
+                    {streak.daysUntilReset !== null && (
+                      <span className="hero-pill mono">
+                        {streak.daysUntilReset}d {t('daysUntilResetLabel')}
+                      </span>
+                    )}
+                  </div>
+                  <h2 style={{ margin: '0 0 4px', fontSize: 22, fontWeight: 800 }}>
+                    {streak.currentStreak} {t('streakDaysLabel')}
+                  </h2>
+                  <p style={{ margin: 0, fontSize: 13, color: 'rgba(255,255,255,0.85)' }}>
+                    {t('streakKeepGoing')} · {t('bestStreakLabel')}:{' '}
+                    <strong className="mono">{streak.bestStreak}</strong>
+                  </p>
+                </>
+              )}
             </div>
           </div>
-
-          <div>
-            {streak.isReset ? (
-              <>
-                <span className="badge badge-mort" style={{ marginBottom: 6 }}>
-                  {t('streakResetTitle')}
-                </span>
-                <h2 style={{ margin: '0 0 4px', fontSize: 20, fontWeight: 800 }}>
-                  0 {t('streakDaysLabel')}
-                </h2>
-                <p style={{ margin: 0, fontSize: 13, opacity: 0.9, maxWidth: 420 }}>
-                  {t('streakResetBody')}
-                </p>
-              </>
-            ) : (
-              <>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
-                  <span className="hero-pill hero-pill-mint">
-                    {streak.tier >= 3 ? <Trophy size={13} /> : <Flame size={13} />}
-                    <span>{tierName}</span>
-                  </span>
-                  {streak.daysUntilReset !== null && (
-                    <span className="hero-pill mono">
-                      {streak.daysUntilReset}d {t('daysUntilResetLabel')}
-                    </span>
-                  )}
-                </div>
-                <h2 style={{ margin: '0 0 4px', fontSize: 22, fontWeight: 800 }}>
-                  {streak.currentStreak} {t('streakDaysLabel')}
-                </h2>
-                <p style={{ margin: 0, fontSize: 13, color: 'rgba(255,255,255,0.85)' }}>
-                  {t('streakKeepGoing')} · {t('bestStreakLabel')}:{' '}
-                  <strong className="mono">{streak.bestStreak}</strong>
-                </p>
-              </>
-            )}
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* INTERACTIVE CALENDAR (TODAY -> INFINITE FUTURE) */}
       <div className="ledger-panel">
@@ -343,27 +346,91 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onSelectDateForLog }
               }
               const isToday = cell.iso === todayIso;
               const isSelected = cell.iso === selectedDayIso;
+              const isNonGreyDay = cell.status === 'logged' || cell.status === 'missing';
+              const showSupPopover =
+                !isSupervisor &&
+                selectedSupervisorUid === 'all' &&
+                isNonGreyDay &&
+                hoveredDayIso === cell.iso &&
+                supervisors.length > 0;
+
               return (
-                <button
+                <div
                   key={cell.iso}
-                  type="button"
-                  className={`cal-cell ${isToday ? 'cal-cell-today' : ''} ${
-                    isSelected ? 'cal-cell-selected' : ''
-                  }`}
-                  onClick={() => {
-                    if (cell.status === 'missing' && onSelectDateForLog) {
-                      onSelectDateForLog(cell.iso!);
-                    } else {
-                      setSelectedDayIso(cell.iso);
+                  style={{ position: 'relative' }}
+                  onMouseEnter={() => {
+                    if (!isSupervisor && selectedSupervisorUid === 'all' && isNonGreyDay) {
+                      setHoveredDayIso(cell.iso);
                     }
                   }}
-                  title={`${cell.iso}${cell.status ? ` (${cell.status})` : ''}`}
+                  onMouseLeave={() => {
+                    if (hoveredDayIso === cell.iso) setHoveredDayIso(null);
+                  }}
                 >
-                  <span className="cal-day-num mono">{cell.day}</span>
-                  {cell.status === 'logged' && <span className="cal-dot cal-dot-logged" />}
-                  {cell.status === 'missing' && <span className="cal-dot cal-dot-missing" />}
-                  {cell.status === 'future' && <span className="cal-dot cal-dot-future" />}
-                </button>
+                  <button
+                    type="button"
+                    className={`cal-cell ${isToday ? 'cal-cell-today' : ''} ${
+                      isSelected ? 'cal-cell-selected' : ''
+                    }`}
+                    style={{ width: '100%' }}
+                    onFocus={() => {
+                      if (!isSupervisor && selectedSupervisorUid === 'all' && isNonGreyDay) {
+                        setHoveredDayIso(cell.iso);
+                      }
+                    }}
+                    onBlur={() => {
+                      if (hoveredDayIso === cell.iso) setHoveredDayIso(null);
+                    }}
+                    onClick={() => {
+                      if (cell.status === 'missing' && onSelectDateForLog) {
+                        onSelectDateForLog(cell.iso!);
+                      } else {
+                        setSelectedDayIso(cell.iso);
+                      }
+                    }}
+                    title={`${cell.iso}${cell.status ? ` (${cell.status})` : ''}`}
+                  >
+                    <span className="cal-day-num mono">{cell.day}</span>
+                    {cell.status === 'logged' && <span className="cal-dot cal-dot-logged" />}
+                    {cell.status === 'missing' && <span className="cal-dot cal-dot-missing" />}
+                    {cell.status === 'future' && <span className="cal-dot cal-dot-future" />}
+                  </button>
+
+                  {showSupPopover && (
+                    <div className="cal-sup-popover" role="tooltip">
+                      <div className="cal-sup-popover-title mono">
+                        {t('supervisorStatusTitle')} · {cell.iso}
+                      </div>
+                      <div className="cal-sup-popover-list">
+                        {supervisors.map((sup) => {
+                          const didLog = logs.some(
+                            (l) =>
+                              l.date === cell.iso &&
+                              l.entryStatus !== 'rejected' &&
+                              l.submittedByUid === sup.uid
+                          );
+                          return (
+                            <div key={sup.uid} className="cal-sup-popover-row">
+                              <span
+                                className={`cal-dot ${didLog ? 'cal-dot-logged' : 'cal-dot-missing'}`}
+                              />
+                              <span style={{ fontWeight: 600 }}>{sup.displayName}</span>
+                              <span
+                                style={{
+                                  marginInlineStart: 'auto',
+                                  fontSize: 11,
+                                  color: didLog ? '#059669' : '#dc2626',
+                                }}
+                              >
+                                {didLog ? t('loggedStatus') : t('notLoggedStatus')}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>

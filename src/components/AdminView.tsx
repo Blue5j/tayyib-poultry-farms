@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { getTodayIso } from '../lib/calculations';
+import { APP_VERSION, CHANGELOG } from '../lib/changelog';
 import { getStoredFirebaseConfig } from '../lib/firebase';
 import { getHealthTagLabel } from '../lib/i18n';
 import { useFarmStore } from '../lib/store';
@@ -211,6 +212,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
   const [vapidSavedMsg, setVapidSavedMsg] = useState('');
   const [openFirebase, setOpenFirebase] = useState(false);
   const [openAudit, setOpenAudit] = useState(false);
+  const [showVersionTracker, setShowVersionTracker] = useState(false);
 
   if (!isAdminMode) {
     return (
@@ -1174,6 +1176,80 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
           </form>
         )}
       </div>
+
+      {/* 7. VERSION TRACKER FOOTER BUTTON (AT VERY BOTTOM OF ADMIN) */}
+      <div className="version-tracker-footer">
+        <button
+          type="button"
+          className="btn btn-sm btn-pill"
+          onClick={() => setShowVersionTracker(true)}
+        >
+          <History size={14} />
+          <span>{t('versionTrackerBtn')}</span>
+          <span className="badge badge-feed mono">v{APP_VERSION}</span>
+        </button>
+      </div>
+
+      {/* VERSION TRACKER MODAL (v0.0.0 -> v1.13.0, portaled to document.body) */}
+      {showVersionTracker &&
+        renderPortal(
+          <div
+            className="modal-backdrop no-print"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="version-tracker-title"
+            onClick={() => setShowVersionTracker(false)}
+          >
+            <div
+              className="modal-box updates-board-box"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="updates-board-head">
+                <div>
+                  <span className="badge badge-feed mono" style={{ marginBottom: 6 }}>
+                    v0.0.0 → v{APP_VERSION}
+                  </span>
+                  <h2
+                    id="version-tracker-title"
+                    style={{ margin: 0, fontSize: 19, fontWeight: 800, color: 'var(--ink)' }}
+                  >
+                    {t('versionTrackerTitle')}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-pill updates-close-pill"
+                  onClick={() => setShowVersionTracker(false)}
+                  aria-label={t('cancel')}
+                >
+                  <X size={20} />
+                </button>
+              </div>
+              <hr className="updates-board-sep" />
+              <div className="updates-board-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {CHANGELOG.map((rel) => (
+                  <div key={rel.version} className="version-row">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                      <span
+                        className={`badge mono ${
+                          rel.version === APP_VERSION ? 'badge-feed' : 'badge-neutral'
+                        }`}
+                      >
+                        v{rel.version}
+                      </span>
+                      <strong style={{ fontSize: 14, color: 'var(--ink)' }}>
+                        {language === 'ur' ? rel.titleUr : rel.titleEn}
+                      </strong>
+                    </div>
+                    <div style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>
+                      {language === 'ur' ? rel.shortSummaryUr : rel.shortSummaryEn}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
 
       {/* NEW FLOCK MODAL (portaled to document.body) */}
       {showNewFlockModal &&

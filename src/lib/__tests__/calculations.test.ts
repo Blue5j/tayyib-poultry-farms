@@ -19,6 +19,14 @@ import {
   buildSingleLogExportData,
   exportToGoogleSheets,
 } from '../exports';
+import {
+  APP_VERSION,
+  CHANGELOG,
+  getLatestRelease,
+  hasUnseenUpdate,
+  LAST_SEEN_VERSION_KEY,
+  markCurrentVersionSeen,
+} from '../changelog';
 
 function makeFlock(overrides: Partial<Flock> = {}): Flock {
   return {
@@ -553,5 +561,20 @@ describe('SRS Section 19 — Feed & Register Calculations', () => {
         accessToken: 'fake-token',
       })
     ).rejects.toThrow(/at least 1 daily log/i);
+  });
+
+  it('Semantic Changelog & Updates Bell Test: spans 0.0.0..1.13.0, hasUnseenUpdate starts true and flips false after markCurrentVersionSeen', () => {
+    window.localStorage.removeItem(LAST_SEEN_VERSION_KEY);
+
+    expect(APP_VERSION).toBe('1.13.0');
+    expect(CHANGELOG[0].version).toBe(APP_VERSION);
+    expect(CHANGELOG[CHANGELOG.length - 1].version).toBe('0.0.0');
+    expect(CHANGELOG.some((r) => r.version === '1.0.0')).toBe(true);
+    expect(getLatestRelease().version).toBe(APP_VERSION);
+
+    expect(hasUnseenUpdate()).toBe(true);
+    markCurrentVersionSeen();
+    expect(window.localStorage.getItem(LAST_SEEN_VERSION_KEY)).toBe(APP_VERSION);
+    expect(hasUnseenUpdate()).toBe(false);
   });
 });

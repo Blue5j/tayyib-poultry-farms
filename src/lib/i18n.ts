@@ -333,6 +333,14 @@ export const TRANSLATIONS = {
     shedLabel: 'Shed',
     onlineLabel: 'Online',
     offlineLabel: 'Offline',
+
+    // Updates Board, Version Tracker & Manager Calendar Hover
+    updatesBellLabel: "What's New",
+    versionTrackerTitle: 'Version Tracker',
+    versionTrackerBtn: 'Version Tracker',
+    supervisorStatusTitle: 'Supervisors on this day',
+    loggedStatus: 'Logged',
+    notLoggedStatus: 'Not logged',
   },
   ur: {
     farmTitle: 'طیب پولٹری فارمز',
@@ -666,6 +674,14 @@ export const TRANSLATIONS = {
     shedLabel: 'شیڈ',
     onlineLabel: 'آن لائن',
     offlineLabel: 'آف لائن',
+
+    // Updates Board, Version Tracker & Manager Calendar Hover
+    updatesBellLabel: 'نئی اپڈیٹس',
+    versionTrackerTitle: 'ورژن ٹریکر',
+    versionTrackerBtn: 'ورژن ٹریکر',
+    supervisorStatusTitle: 'اس دن سپروائزرز کا حال',
+    loggedStatus: 'درج کیا',
+    notLoggedStatus: 'درج نہیں کیا',
   },
 } as const;
 
