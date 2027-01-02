@@ -70,11 +70,14 @@ const monoStyle: React.CSSProperties = {
 };
 
 const TAG_STYLES: Record<HealthTag, { color: string; bg: string }> = {
-  normal: { color: '#4B5563', bg: '#F3F4F6' },
-  illness: { color: '#B91C1C', bg: '#FEF2F2' },
-  medicine: { color: '#1D4ED8', bg: '#EFF6FF' },
-  vaccine: { color: '#065F46', bg: '#ECFDF5' },
-  weather: { color: '#B45309', bg: '#FFFBEB' },
+  normal: { color: '#15803D', bg: '#DCFCE7' },
+  illness: { color: '#DC2626', bg: '#FEE2E2' },
+  medicine: { color: '#2563EB', bg: '#DBEAFE' },
+  vaccine: { color: '#7C3AED', bg: '#EDE9FE' },
+  weather: { color: '#B45309', bg: '#FEF3C7' },
+  power: { color: '#C2410C', bg: '#FFEDD5' },
+  supply: { color: '#0F766E', bg: '#CCFBF1' },
+  other: { color: '#4B5563', bg: '#F3F4F6' },
 };
 
 const COMPARE_COLORS = ['#0D6E52', '#D97706', '#2563EB', '#DC2626', '#7C3AED', '#4B5563'];

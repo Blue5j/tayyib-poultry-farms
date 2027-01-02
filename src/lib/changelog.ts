@@ -1,4 +1,5 @@
-export const APP_VERSION = '1.14.1';
+export const APP_VERSION = '1.15.0';
+export const UPDATES_BOARD_MIN_VERSION = '1.13.0';
 export const LAST_SEEN_VERSION_KEY = 'tpf_last_seen_version_v1';
 
 export interface ReleaseNote {
@@ -13,6 +14,26 @@ export interface ReleaseNote {
 }
 
 export const CHANGELOG: ReleaseNote[] = [
+  {
+    version: '1.15.0',
+    date: '2027-01-02',
+    titleEn: 'Clearer Daily Tags & Stacked Updates',
+    titleUr: 'واضح روزانہ ٹیگز اور تمام نئی اپڈیٹس',
+    shortSummaryEn:
+      'Added Power, Supply, and Other tags with distinct colors on Daily Log, and stacked all missed updates inside the Updates Board.',
+    shortSummaryUr:
+      'ڈیلی لاگ میں بجلی، سپلائی اور دیگر کے رنگین ٹیگز شامل کیے گئے، اور اپڈیٹس بورڈ اب تمام نئی اپڈیٹس ایک ساتھ دکھاتا ہے۔',
+    bulletsEn: [
+      'Added 3 new Daily Log tags — Power, Supply, and Other — each with its own clear color and icon.',
+      'Tapping Other clears other tags and opens the Note box right away so you can explain.',
+      'If you missed more than one release, the Updates Board now shows every new update stacked newest to oldest.',
+    ],
+    bulletsUr: [
+      'ڈیلی لاگ میں 3 نئے ٹیگز شامل کیے گئے: بجلی، سپلائی اور دیگر — ہر ایک کا اپنا رنگ اور آئیکن ہے۔',
+      'دیگر پر کلک کرنے سے باقی ٹیگز ہٹ جاتے ہیں اور نیچے نوٹ لکھنے کا باکس خود کھل جاتا ہے۔',
+      'اگر ایک سے زیادہ اپڈیٹس آ گئی ہوں تو اپڈیٹس بورڈ اب نئی سے پرانی ترتیب میں سب ایک ساتھ دکھاتا ہے۔',
+    ],
+  },
   {
     version: '1.14.1',
     date: '2027-01-02',
@@ -385,17 +406,39 @@ export const CHANGELOG: ReleaseNote[] = [
   },
 ];
 
+export function compareSemver(a: string, b: string): number {
+  const pa = a.split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = b.split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
 export function getLatestRelease(): ReleaseNote {
   return CHANGELOG[0];
 }
 
+export function getUnseenReleases(): ReleaseNote[] {
+  let lastSeen: string | null = null;
+  if (typeof window !== 'undefined') {
+    try {
+      lastSeen = window.localStorage.getItem(LAST_SEEN_VERSION_KEY);
+    } catch {
+      lastSeen = null;
+    }
+  }
+  return CHANGELOG.filter(
+    (r) =>
+      compareSemver(r.version, UPDATES_BOARD_MIN_VERSION) >= 0 &&
+      (!lastSeen || compareSemver(r.version, lastSeen) > 0)
+  );
+}
+
 export function hasUnseenUpdate(): boolean {
   if (typeof window === 'undefined') return false;
-  try {
-    return window.localStorage.getItem(LAST_SEEN_VERSION_KEY) !== APP_VERSION;
-  } catch {
-    return false;
-  }
+  return getUnseenReleases().length > 0;
 }
 
 export function markCurrentVersionSeen(): void {

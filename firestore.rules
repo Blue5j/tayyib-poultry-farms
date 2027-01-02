@@ -105,7 +105,7 @@ rules_version = '2';
 //   - dayMortality: number | null (required key; null = blank, or 0..1000000)
 //   - nightMortality: number | null (required key; null = blank, or 0..1000000)
 //   - remarks: string (required, 0..2000 chars)
-//   - healthTags: list<string> (required, 1..10 items, values in ['normal', 'illness', 'medicine', 'vaccine', 'weather'])
+//   - healthTags: list<string> (required, 1..10 items, values in ['normal', 'illness', 'medicine', 'vaccine', 'weather', 'power', 'supply', 'other'])
 //   - entryStatus: string (required, in ['approved', 'queued', 'rejected'])
 //   - isBackdated: bool (required)
 //   - isEdited: bool (required)
@@ -450,7 +450,7 @@ service cloud.firestore {
         data.healthTags is list &&
         data.healthTags.size() >= 1 &&
         data.healthTags.size() <= 10 &&
-        data.healthTags.hasOnly(['normal', 'illness', 'medicine', 'vaccine', 'weather']) &&
+        data.healthTags.hasOnly(['normal', 'illness', 'medicine', 'vaccine', 'weather', 'power', 'supply', 'other']) &&
         data.entryStatus in ['approved', 'queued', 'rejected'] &&
         data.isBackdated is bool &&
         data.isEdited is bool &&

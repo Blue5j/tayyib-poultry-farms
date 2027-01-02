@@ -37,10 +37,11 @@ trigger: always_on
 
 ### Daily Log, UI & Urdu RTL Polish
 - Daily Log uses **plain type-only numeric inputs** with crisp borders and inline unit badges (`bags` / `birds`) — **no `-1` / `+0.5` / `+1` / `+5` stepper buttons**. Notes toggle is labeled **`Add Note`** (`نوٹ شامل کریں`).
+- **8 Ordered Color-Coded Daily Log Tags**: `Normal` (green), `Illness` (red), `Medicine` (blue), `Vaccine` (purple), `Weather` (amber), `Power` (orange), `Supply` (teal), `Other` (grey) — single crisp word each (no slashes). Both `Normal` and `Other` are mutually exclusive with other tags, and selecting `Other` automatically opens the Note box.
 - **Farmhouse SVG Brand Icon**: Always use the custom illustrated SVG Poultry Farmhouse icon (`public/icon.svg` and `src/components/BrandIcon.tsx` — Deep Canopy Forest sky, golden sunrise, emerald hills, cream/terracotta barn, and golden rooster weathervane) everywhere (PWA icon, favicon, Navigation Rail, AuthGate) — never plain `TPF` text badges.
 - **6-tab navigation** (`Daily Log`, `Calendar`, `Register`, `Charts`, `Chat`, `Admin`) — Left Navigation Rail on desktop (`>= 900px`), 6-column Bottom Navigation Bar on mobile (`< 900px`) with zero horizontal overflow.
 - Bold, prominent, quirky multi-tone `26×26px` animated SVG tab icons (`NavTabIcons.tsx`), including dynamic real local yesterday/today dates on the flying Calendar page, open/close Register book, and 8-spark Admin padlock unlock.
-- Prominent, colorful, golden-bordered ringing-bell **`What's New`** pill (`UpdatesBoard.tsx`) that opens the full-screen Updates Board and hides itself cleanly on close (`×`) until the next version bump.
+- Prominent, colorful, golden-bordered ringing-bell **`What's New`** pill (`UpdatesBoard.tsx`) that stacks **all unseen releases from `v1.13.0` newest-to-oldest** in a vertical scrollable modal and hides itself cleanly on close (`×`) until the next version bump.
 - Pill buttons always keep `border-radius: 9999px` on hover/active/focus (zero sharp-corner focus flash).
 - **Every modal/dialog** is portaled to `document.body` (`createPortal`) with a `100vw × 100dvh` darkened backdrop covering the entire viewport edge to edge.
 - Admin → Firebase SDK configuration is locked inside a prominent red-bordered **Danger Zone** requiring explicit unlock + confirmation modal before saving or clearing.

@@ -2,23 +2,24 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Sparkles, X } from 'lucide-react';
 import {
-  getLatestRelease,
-  hasUnseenUpdate,
+  getUnseenReleases,
   markCurrentVersionSeen,
+  type ReleaseNote,
 } from '../lib/changelog';
 import { useFarmStore } from '../lib/store';
 
 export const UpdatesBoard: React.FC = () => {
   const { language, t } = useFarmStore();
-  const [hasUnseen, setHasUnseen] = useState<boolean>(() => hasUnseenUpdate());
+  const [unseen, setUnseen] = useState<ReleaseNote[]>(() => getUnseenReleases());
   const [open, setOpen] = useState(false);
 
-  const release = getLatestRelease();
+  const hasUnseen = unseen.length > 0;
+  const latest = unseen[0] ?? null;
 
   const handleDismiss = () => {
     markCurrentVersionSeen();
     setOpen(false);
-    setHasUnseen(false);
+    setUnseen([]);
   };
 
   useEffect(() => {
@@ -32,17 +33,15 @@ export const UpdatesBoard: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open]);
 
-  if (!hasUnseen && !open) return null;
+  if (!hasUnseen || !latest) return null;
 
-  const title = language === 'ur' ? release.titleUr : release.titleEn;
-  const summary = language === 'ur' ? release.shortSummaryUr : release.shortSummaryEn;
-  const bullets = language === 'ur' ? release.bulletsUr : release.bulletsEn;
   const ctaLabel = language === 'ur' ? 'نئی اپڈیٹ' : "What's New";
+  const extraCount = unseen.length > 1 ? ` +${unseen.length - 1}` : '';
 
   return (
     <>
       {/* Prominent, Colorful, Detailed, Quirky Floating Ringing Bell Pill */}
-      {hasUnseen && !open && (
+      {!open && (
         <button
           type="button"
           className="updates-bell-fab no-print"
@@ -50,14 +49,11 @@ export const UpdatesBoard: React.FC = () => {
           aria-label={t('updatesBellLabel')}
           title={t('updatesBellLabel')}
         >
-          {/* Pulsing golden-amber outer halo ring */}
           <span className="updates-bell-halo" aria-hidden="true" />
-          {/* Periodic diagonal sheen sweep */}
           <span className="updates-bell-sheen-clip" aria-hidden="true">
             <span className="updates-bell-sheen" />
           </span>
 
-          {/* Detailed 32x32 Quirky Animated Multi-Tone SVG Bell */}
           <span className="updates-bell-icon-stage" aria-hidden="true">
             <svg
               width="32"
@@ -67,7 +63,6 @@ export const UpdatesBoard: React.FC = () => {
               className="updates-bell-svg"
               overflow="visible"
             >
-              {/* Double sound-wave arcs (Gold + Mint) */}
               <path
                 d="M5.5 11.5C3.2 14.2 3 18.2 4.8 21.2"
                 stroke="#FDE68A"
@@ -96,8 +91,6 @@ export const UpdatesBoard: React.FC = () => {
                 strokeLinecap="round"
                 className="updates-bell-wave updates-bell-wave-2"
               />
-
-              {/* 4 popping mini-stars/sparkles around the bell */}
               <path
                 d="M7 5L7.8 7L9.8 7.8L7.8 8.6L7 10.6L6.2 8.6L4.2 7.8L6.2 7Z"
                 fill="#FDE047"
@@ -122,8 +115,6 @@ export const UpdatesBoard: React.FC = () => {
                 fill="#FBBF24"
                 className="updates-bell-spark updates-bell-spark-4"
               />
-
-              {/* Swinging clapper ball (out-of-phase pendulum!) */}
               <g className="updates-bell-clapper" style={{ transformOrigin: '18px 18px' }}>
                 <circle
                   cx="18"
@@ -135,8 +126,6 @@ export const UpdatesBoard: React.FC = () => {
                 />
                 <circle cx="17" cy="26.2" r="0.9" fill="#FEF3C7" />
               </g>
-
-              {/* Top bronze loop */}
               <circle
                 cx="18"
                 cy="5.2"
@@ -145,8 +134,6 @@ export const UpdatesBoard: React.FC = () => {
                 stroke="#92400E"
                 strokeWidth="1.8"
               />
-
-              {/* Main multi-tone gold bell dome */}
               <path
                 d="M18 7.2c-5.4 0-8.8 3.8-8.8 9.2v4.8l-2.6 3.6c-.4.5 0 1.2.6 1.2h21.6c.6 0 1-.7.6-1.2l-2.6-3.6v-4.8c0-5.4-3.4-9.2-8.8-9.2Z"
                 fill="#FBBF24"
@@ -154,23 +141,17 @@ export const UpdatesBoard: React.FC = () => {
                 strokeWidth="2"
                 strokeLinejoin="round"
               />
-
-              {/* Warm amber lower rim shading */}
               <path
                 d="M8.6 22.8h18.8l1.6 2.2H7l1.6-2.2Z"
                 fill="#F59E0B"
                 stroke="none"
               />
-
-              {/* Glossy curved highlight streak */}
               <path
                 d="M13 11.4c-1.4 1.4-2.1 3.6-2.1 6.4"
                 stroke="#FEF3C7"
                 strokeWidth="2.4"
                 strokeLinecap="round"
               />
-
-              {/* Playful bright coral-red festive bow/collar at crown */}
               <path
                 d="M14.2 8.2c1.2.8 2.5 1.1 3.8 1.1s2.6-.3 3.8-1.1"
                 stroke="#F43F5E"
@@ -181,16 +162,18 @@ export const UpdatesBoard: React.FC = () => {
             </svg>
           </span>
 
-          {/* Bold White CTA Text + Coral/Amber Live Version Pill */}
           <span className="updates-bell-text">{ctaLabel}</span>
           <span className="updates-bell-ver-pill mono">
             <span className="updates-bell-live-dot" aria-hidden="true" />
-            <span>v{release.version}</span>
+            <span>
+              v{latest.version}
+              {extraCount}
+            </span>
           </span>
         </button>
       )}
 
-      {/* Big Mid-Screen Updates Board Modal (portaled to document.body, 100% full-screen backdrop) */}
+      {/* Big Mid-Screen Stacked Updates Board Modal (all unseen releases >= v1.13.0) */}
       {open &&
         typeof document !== 'undefined' &&
         createPortal(
@@ -205,23 +188,24 @@ export const UpdatesBoard: React.FC = () => {
               className="modal-box updates-board-box"
               onClick={(e) => e.stopPropagation()}
             >
-              {/* Header: monospace version + expressive title on left, big round pill Cross on right */}
               <div className="updates-board-head">
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
                     <span className="badge badge-feed mono" style={{ fontSize: 12 }}>
-                      v{release.version}
+                      v{latest.version}
                     </span>
-                    <span className="mono" style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
-                      {release.date}
-                    </span>
+                    {unseen.length > 1 && (
+                      <span className="badge badge-warn mono" style={{ fontSize: 11 }}>
+                        {unseen.length} {language === 'ur' ? 'نئی اپڈیٹس' : 'updates'}
+                      </span>
+                    )}
                     <Sparkles size={14} style={{ color: 'var(--amber)' }} />
                   </div>
                   <h2
                     id="updates-board-title"
-                    style={{ margin: 0, fontSize: 21, fontWeight: 800, color: 'var(--ink)', lineHeight: 1.25 }}
+                    style={{ margin: 0, fontSize: 20, fontWeight: 800, color: 'var(--ink)', lineHeight: 1.25 }}
                   >
-                    {title}
+                    {t('updatesBellLabel')}
                   </h2>
                 </div>
 
@@ -237,19 +221,41 @@ export const UpdatesBoard: React.FC = () => {
 
               <hr className="updates-board-sep" />
 
-              <div className="updates-board-body">
-                <p style={{ margin: '0 0 14px', fontSize: 14, color: 'var(--ink-secondary)', fontWeight: 500 }}>
-                  {summary}
-                </p>
-
-                <ul className="updates-bullet-list">
-                  {bullets.map((b, i) => (
-                    <li key={i} className="updates-bullet-item">
-                      <span className="updates-bullet-dot" aria-hidden="true" />
-                      <span>{b}</span>
-                    </li>
-                  ))}
-                </ul>
+              <div className="updates-board-body updates-stack">
+                {unseen.map((rel, idx) => {
+                  const relTitle = language === 'ur' ? rel.titleUr : rel.titleEn;
+                  const relSummary = language === 'ur' ? rel.shortSummaryUr : rel.shortSummaryEn;
+                  const relBullets = language === 'ur' ? rel.bulletsUr : rel.bulletsEn;
+                  return (
+                    <section key={rel.version} className="updates-release-block">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+                        <span
+                          className={`badge mono ${idx === 0 ? 'badge-feed' : 'badge-neutral'}`}
+                          style={{ fontSize: 12 }}
+                        >
+                          v{rel.version}
+                        </span>
+                        <span className="mono" style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
+                          {rel.date}
+                        </span>
+                      </div>
+                      <h3 style={{ margin: '0 0 6px', fontSize: 17, fontWeight: 800, color: 'var(--ink)' }}>
+                        {relTitle}
+                      </h3>
+                      <p style={{ margin: '0 0 10px', fontSize: 13, color: 'var(--ink-secondary)', fontWeight: 500 }}>
+                        {relSummary}
+                      </p>
+                      <ul className="updates-bullet-list">
+                        {relBullets.map((b, i) => (
+                          <li key={i} className="updates-bullet-item">
+                            <span className="updates-bullet-dot" aria-hidden="true" />
+                            <span>{b}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  );
+                })}
               </div>
             </div>
           </div>,

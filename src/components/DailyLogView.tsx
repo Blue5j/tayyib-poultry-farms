@@ -9,6 +9,8 @@ import {
   MessageCircle,
   MessageSquarePlus,
   MessageSquareShare,
+  MoreHorizontal,
+  Package,
   Pill,
   Save,
   Smile,
@@ -16,6 +18,7 @@ import {
   Thermometer,
   Wheat,
   X,
+  Zap,
 } from 'lucide-react';
 import {
   computeFlockAgeDay,
@@ -43,6 +46,9 @@ const HEALTH_ICONS: Record<HealthTag, React.ReactNode> = {
   medicine: <Pill size={15} />,
   vaccine: <Syringe size={15} />,
   weather: <CloudRain size={15} />,
+  power: <Zap size={15} />,
+  supply: <Package size={15} />,
+  other: <MoreHorizontal size={15} />,
 };
 
 const SPARK_VECTORS = [
@@ -217,14 +223,19 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
   const mortLabel4 = language === 'ur' ? ml.col4Ur : ml.col4En;
 
   const toggleHealthTag = (tag: HealthTag) => {
+    if (tag === 'other') {
+      setShowRemarksBox(true);
+      setHealthTags(['other']);
+      return;
+    }
     setHealthTags((prev) => {
       if (tag === 'normal') return ['normal'];
-      const withoutNormal = prev.filter((item) => item !== 'normal');
-      if (withoutNormal.includes(tag)) {
-        const next = withoutNormal.filter((item) => item !== tag);
+      const cleaned = prev.filter((item) => item !== 'normal' && item !== 'other');
+      if (cleaned.includes(tag)) {
+        const next = cleaned.filter((item) => item !== tag);
         return next.length > 0 ? next : ['normal'];
       }
-      return [...withoutNormal, tag];
+      return [...cleaned, tag];
     });
   };
 

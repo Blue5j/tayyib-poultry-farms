@@ -3,7 +3,15 @@ export type UnitDisplay = 'bags' | 'kg' | 'both';
 export type SyncStatus = 'synced' | 'pending' | 'offline';
 export type EntryStatus = 'approved' | 'queued' | 'rejected';
 export type FlockStatus = 'active' | 'closed';
-export type HealthTag = 'normal' | 'illness' | 'medicine' | 'vaccine' | 'weather';
+export type HealthTag =
+  | 'normal'
+  | 'illness'
+  | 'medicine'
+  | 'vaccine'
+  | 'weather'
+  | 'power'
+  | 'supply'
+  | 'other';
 export type UserRole = 'Supervisor' | 'Manager' | 'Undefined';
 export type TabId =
   | 'daily-log'

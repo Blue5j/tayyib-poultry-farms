@@ -81,6 +81,9 @@ export const TRANSLATIONS = {
     tagMedicine: 'Medicine',
     tagVaccine: 'Vaccine',
     tagWeather: 'Weather',
+    tagPower: 'Power',
+    tagSupply: 'Supply',
+    tagOther: 'Other',
 
     // Register View
     registerTitle: 'Shed Daily Register',
@@ -422,6 +425,9 @@ export const TRANSLATIONS = {
     tagMedicine: 'دوائی',
     tagVaccine: 'ویکسین',
     tagWeather: 'موسم',
+    tagPower: 'بجلی',
+    tagSupply: 'سپلائی',
+    tagOther: 'دیگر',
 
     // Register View
     registerTitle: 'شیڈ کا روزانہ رجسٹر',
@@ -701,6 +707,9 @@ export const HEALTH_TAG_OPTIONS: Array<{
   { id: 'medicine', labelEn: 'Medicine', labelUr: 'دوائی' },
   { id: 'vaccine', labelEn: 'Vaccine', labelUr: 'ویکسین' },
   { id: 'weather', labelEn: 'Weather', labelUr: 'موسم' },
+  { id: 'power', labelEn: 'Power', labelUr: 'بجلی' },
+  { id: 'supply', labelEn: 'Supply', labelUr: 'سپلائی' },
+  { id: 'other', labelEn: 'Other', labelUr: 'دیگر' },
 ];
 
 export function getHealthTagLabel(tag: HealthTag, lang: Language): string {

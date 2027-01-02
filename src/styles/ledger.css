@@ -1456,22 +1456,51 @@ a:focus:not(:focus-visible) {
   font-weight: 700;
 }
 
-.chip-btn-illness.chip-btn-active {
-  background-color: var(--crimson);
-  border-color: var(--crimson);
+.chip-btn-normal.chip-btn-active {
+  background-color: #15803d;
+  border-color: #15803d;
   color: #ffffff;
 }
 
-.chip-btn-medicine.chip-btn-active,
+.chip-btn-illness.chip-btn-active {
+  background-color: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+.chip-btn-medicine.chip-btn-active {
+  background-color: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+
 .chip-btn-vaccine.chip-btn-active {
-  background-color: #0369a1;
-  border-color: #0369a1;
+  background-color: #7c3aed;
+  border-color: #7c3aed;
   color: #ffffff;
 }
 
 .chip-btn-weather.chip-btn-active {
-  background-color: var(--amber);
-  border-color: var(--amber);
+  background-color: #b45309;
+  border-color: #b45309;
+  color: #ffffff;
+}
+
+.chip-btn-power.chip-btn-active {
+  background-color: #c2410c;
+  border-color: #c2410c;
+  color: #ffffff;
+}
+
+.chip-btn-supply.chip-btn-active {
+  background-color: #0f766e;
+  border-color: #0f766e;
+  color: #ffffff;
+}
+
+.chip-btn-other.chip-btn-active {
+  background-color: #4b5563;
+  border-color: #4b5563;
   color: #ffffff;
 }
 
@@ -3319,6 +3348,21 @@ a:focus:not(:focus-visible) {
 
 .updates-board-body {
   padding: 18px 24px 26px;
+}
+
+.updates-stack {
+  max-height: 66vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.updates-release-block {
+  padding: 16px 18px;
+  border-radius: 18px;
+  background-color: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
 }
 
 .updates-bullet-list {
