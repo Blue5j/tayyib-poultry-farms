@@ -563,10 +563,10 @@ describe('SRS Section 19 — Feed & Register Calculations', () => {
     ).rejects.toThrow(/at least 1 daily log/i);
   });
 
-  it('Semantic Changelog & Updates Bell Test: spans 0.0.0..1.13.0, hasUnseenUpdate starts true and flips false after markCurrentVersionSeen', () => {
+  it('Semantic Changelog & Updates Bell Test: spans 0.0.0..APP_VERSION, hasUnseenUpdate starts true and flips false after markCurrentVersionSeen', () => {
     window.localStorage.removeItem(LAST_SEEN_VERSION_KEY);
 
-    expect(APP_VERSION).toBe('1.13.0');
+    expect(APP_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
     expect(CHANGELOG[0].version).toBe(APP_VERSION);
     expect(CHANGELOG[CHANGELOG.length - 1].version).toBe('0.0.0');
     expect(CHANGELOG.some((r) => r.version === '1.0.0')).toBe(true);

@@ -37,10 +37,11 @@ export const UpdatesBoard: React.FC = () => {
   const title = language === 'ur' ? release.titleUr : release.titleEn;
   const summary = language === 'ur' ? release.shortSummaryUr : release.shortSummaryEn;
   const bullets = language === 'ur' ? release.bulletsUr : release.bulletsEn;
+  const ctaLabel = language === 'ur' ? 'نئی اپڈیٹ' : "What's New";
 
   return (
     <>
-      {/* Floating Persistent Ringing Bell Button (bottom-right) */}
+      {/* Prominent, Colorful, Detailed, Quirky Floating Ringing Bell Pill */}
       {hasUnseen && !open && (
         <button
           type="button"
@@ -49,50 +50,143 @@ export const UpdatesBoard: React.FC = () => {
           aria-label={t('updatesBellLabel')}
           title={t('updatesBellLabel')}
         >
-          <span className="updates-bell-dot" aria-hidden="true" />
-          <svg
-            width="28"
-            height="28"
-            viewBox="0 0 32 32"
-            fill="none"
-            className="updates-bell-svg"
-            overflow="visible"
-            aria-hidden="true"
-          >
-            {/* Sound wave arcs */}
-            <path
-              d="M6.5 9.5C4.5 11.8 4.2 15.2 5.8 18"
-              stroke="#FDE047"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              className="updates-bell-wave"
-            />
-            <path
-              d="M25.5 9.5C27.5 11.8 27.8 15.2 26.2 18"
-              stroke="#FDE047"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              className="updates-bell-wave"
-            />
-            {/* Bell dome */}
-            <path
-              d="M16 5.5c-4.5 0-7.5 3.3-7.5 7.8v4.2l-2 2.8h19l-2-2.8v-4.2c0-4.5-3-7.8-7.5-7.8Z"
-              fill="#FBBF24"
-              stroke="#141916"
-              strokeWidth="2"
-              strokeLinejoin="round"
-            />
-            {/* Top loop */}
-            <circle cx="16" cy="4.2" r="1.5" fill="#F59E0B" stroke="#141916" strokeWidth="1.6" />
-            {/* Swinging clapper */}
-            <path
-              d="M13.3 20.5a2.8 2.8 0 0 0 5.4 0"
-              fill="#F59E0B"
-              stroke="#141916"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-            />
-          </svg>
+          {/* Pulsing golden-amber outer halo ring */}
+          <span className="updates-bell-halo" aria-hidden="true" />
+          {/* Periodic diagonal sheen sweep */}
+          <span className="updates-bell-sheen-clip" aria-hidden="true">
+            <span className="updates-bell-sheen" />
+          </span>
+
+          {/* Detailed 32x32 Quirky Animated Multi-Tone SVG Bell */}
+          <span className="updates-bell-icon-stage" aria-hidden="true">
+            <svg
+              width="32"
+              height="32"
+              viewBox="0 0 36 36"
+              fill="none"
+              className="updates-bell-svg"
+              overflow="visible"
+            >
+              {/* Double sound-wave arcs (Gold + Mint) */}
+              <path
+                d="M5.5 11.5C3.2 14.2 3 18.2 4.8 21.2"
+                stroke="#FDE68A"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                className="updates-bell-wave"
+              />
+              <path
+                d="M2.2 13.4C0.5 15.6 0.4 18.8 1.8 21.2"
+                stroke="#34D399"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                className="updates-bell-wave updates-bell-wave-2"
+              />
+              <path
+                d="M30.5 11.5C32.8 14.2 33 18.2 31.2 21.2"
+                stroke="#FDE68A"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                className="updates-bell-wave"
+              />
+              <path
+                d="M33.8 13.4C35.5 15.6 35.6 18.8 34.2 21.2"
+                stroke="#34D399"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                className="updates-bell-wave updates-bell-wave-2"
+              />
+
+              {/* 4 popping mini-stars/sparkles around the bell */}
+              <path
+                d="M7 5L7.8 7L9.8 7.8L7.8 8.6L7 10.6L6.2 8.6L4.2 7.8L6.2 7Z"
+                fill="#FDE047"
+                className="updates-bell-spark updates-bell-spark-1"
+              />
+              <path
+                d="M29 4.5L29.8 6.5L31.8 7.3L29.8 8.1L29 10.1L28.2 8.1L26.2 7.3L28.2 6.5Z"
+                fill="#34D399"
+                className="updates-bell-spark updates-bell-spark-2"
+              />
+              <circle
+                cx="32"
+                cy="25"
+                r="1.9"
+                fill="#FB7185"
+                className="updates-bell-spark updates-bell-spark-3"
+              />
+              <circle
+                cx="4.5"
+                cy="25.5"
+                r="1.7"
+                fill="#FBBF24"
+                className="updates-bell-spark updates-bell-spark-4"
+              />
+
+              {/* Swinging clapper ball (out-of-phase pendulum!) */}
+              <g className="updates-bell-clapper" style={{ transformOrigin: '18px 18px' }}>
+                <circle
+                  cx="18"
+                  cy="27.2"
+                  r="3.2"
+                  fill="#F59E0B"
+                  stroke="#92400E"
+                  strokeWidth="1.8"
+                />
+                <circle cx="17" cy="26.2" r="0.9" fill="#FEF3C7" />
+              </g>
+
+              {/* Top bronze loop */}
+              <circle
+                cx="18"
+                cy="5.2"
+                r="2.1"
+                fill="#F59E0B"
+                stroke="#92400E"
+                strokeWidth="1.8"
+              />
+
+              {/* Main multi-tone gold bell dome */}
+              <path
+                d="M18 7.2c-5.4 0-8.8 3.8-8.8 9.2v4.8l-2.6 3.6c-.4.5 0 1.2.6 1.2h21.6c.6 0 1-.7.6-1.2l-2.6-3.6v-4.8c0-5.4-3.4-9.2-8.8-9.2Z"
+                fill="#FBBF24"
+                stroke="#92400E"
+                strokeWidth="2"
+                strokeLinejoin="round"
+              />
+
+              {/* Warm amber lower rim shading */}
+              <path
+                d="M8.6 22.8h18.8l1.6 2.2H7l1.6-2.2Z"
+                fill="#F59E0B"
+                stroke="none"
+              />
+
+              {/* Glossy curved highlight streak */}
+              <path
+                d="M13 11.4c-1.4 1.4-2.1 3.6-2.1 6.4"
+                stroke="#FEF3C7"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+              />
+
+              {/* Playful bright coral-red festive bow/collar at crown */}
+              <path
+                d="M14.2 8.2c1.2.8 2.5 1.1 3.8 1.1s2.6-.3 3.8-1.1"
+                stroke="#F43F5E"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+              />
+              <circle cx="18" cy="9.2" r="2" fill="#F43F5E" stroke="#9F1239" strokeWidth="1.1" />
+            </svg>
+          </span>
+
+          {/* Bold White CTA Text + Coral/Amber Live Version Pill */}
+          <span className="updates-bell-text">{ctaLabel}</span>
+          <span className="updates-bell-ver-pill mono">
+            <span className="updates-bell-live-dot" aria-hidden="true" />
+            <span>v{release.version}</span>
+          </span>
         </button>
       )}
 

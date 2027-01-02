@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.13.0';
+export const APP_VERSION = '1.13.1';
 export const LAST_SEEN_VERSION_KEY = 'tpf_last_seen_version_v1';
 
 export interface ReleaseNote {
@@ -13,6 +13,24 @@ export interface ReleaseNote {
 }
 
 export const CHANGELOG: ReleaseNote[] = [
+  {
+    version: '1.13.1',
+    date: '2027-01-02',
+    titleEn: 'Brighter Updates Bell',
+    titleUr: 'زیادہ واضح اپڈیٹ گھنٹی',
+    shortSummaryEn:
+      'Made the floating Updates bell brighter, more colorful, and much easier to spot when a new release arrives.',
+    shortSummaryUr:
+      'نئی اپڈیٹ آنے پر گھنٹی کے بٹن کو زیادہ رنگین، واضح اور پرکشش بنا دیا گیا ہے۔',
+    bulletsEn: [
+      'Upgraded the bottom-right Updates button with a golden halo, version badge, and detailed ringing bell animation.',
+      'Still disappears cleanly once you open and close the Updates Board.',
+    ],
+    bulletsUr: [
+      'نیچے دائیں کونے میں اپڈیٹ بٹن کو سنہری چمک، ورژن بیج اور خوبصورت بجتی گھنٹی کے ساتھ مزید واضح بنا دیا گیا ہے۔',
+      'اپڈیٹ بورڈ کھول کر بند کرنے پر یہ پہلے کی طرح خود غائب ہو جاتا ہے۔',
+    ],
+  },
   {
     version: '1.13.0',
     date: '2027-01-02',
