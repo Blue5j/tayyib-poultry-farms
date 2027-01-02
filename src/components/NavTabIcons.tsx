@@ -107,6 +107,11 @@ export const DailyLogIcon: React.FC<PulseIconProps> = ({ triggerKey }) => {
  */
 export const CalendarIcon: React.FC<PulseIconProps> = ({ triggerKey }) => {
   const anim = triggerKey > 0;
+  const now = new Date();
+  const todayNum = now.getDate();
+  const y = new Date(now);
+  y.setDate(y.getDate() - 1);
+  const yesterdayNum = y.getDate();
   return (
     <span className="nav-icon-stage" aria-hidden="true">
       <TapRipple triggerKey={triggerKey} color="#EF4444" />
@@ -140,7 +145,7 @@ export const CalendarIcon: React.FC<PulseIconProps> = ({ triggerKey }) => {
           {/* Top binder rings */}
           <line x1="9" y1="3" x2="9" y2="7.2" stroke="currentColor" strokeWidth="2.3" />
           <line x1="19" y1="3" x2="19" y2="7.2" stroke="currentColor" strokeWidth="2.3" />
-          {/* Fresh revealed date "1" */}
+          {/* Fresh revealed date (today's real local day) */}
           <text
             x="14"
             y="20.8"
@@ -151,7 +156,7 @@ export const CalendarIcon: React.FC<PulseIconProps> = ({ triggerKey }) => {
             fontWeight="800"
             fontFamily="var(--font-mono)"
           >
-            1
+            {todayNum}
           </text>
         </g>
 
@@ -182,7 +187,7 @@ export const CalendarIcon: React.FC<PulseIconProps> = ({ triggerKey }) => {
               fontWeight="800"
               fontFamily="var(--font-mono)"
             >
-              31
+              {yesterdayNum}
             </text>
           </g>
         )}
