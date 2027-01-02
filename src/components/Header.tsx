@@ -1,22 +1,24 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  BarChart3,
-  BookOpen,
-  CalendarDays,
   CheckCircle2,
-  ClipboardEdit,
   Globe,
   Lock,
   LogOut,
-  MessageCircle,
   Pencil,
-  ShieldCheck,
   Unlock,
   X,
 } from 'lucide-react';
 import { useFarmStore } from '../lib/store';
 import type { TabId } from '../types';
+import {
+  AdminLockIcon,
+  CalendarIcon,
+  ChartsBarIcon,
+  ChatBubbleIcon,
+  DailyLogIcon,
+  RegisterBookIcon,
+} from './NavTabIcons';
 
 interface NavProps {
   activeTab: TabId;
@@ -24,17 +26,59 @@ interface NavProps {
 }
 
 export const AppNavigation: React.FC<NavProps> = ({ activeTab, onSelectTab }) => {
-  const { t, unreadChatCount } = useFarmStore();
+  const { t, unreadChatCount, isAdminMode } = useFarmStore();
+
+  // Per-tab pulse counter so clicking any tab (even if already active!) re-triggers its quirky animation
+  const [pulse, setPulse] = useState<Record<TabId, number>>({
+    'daily-log': 0,
+    calendar: 0,
+    register: 0,
+    charts: 0,
+    chat: 0,
+    admin: 0,
+  });
+
+  // Track false -> true transition of isAdminMode to fire elastic boing + sparks!
+  const prevAdminRef = useRef<boolean>(isAdminMode);
+  const [unlockBurstKey, setUnlockBurstKey] = useState<number>(0);
+
+  useEffect(() => {
+    if (!prevAdminRef.current && isAdminMode) {
+      setUnlockBurstKey((k) => k + 1);
+    }
+    prevAdminRef.current = isAdminMode;
+  }, [isAdminMode]);
+
+  const handleTabClick = (tabId: TabId) => {
+    setPulse((prev) => ({ ...prev, [tabId]: prev[tabId] + 1 }));
+    onSelectTab(tabId);
+  };
 
   const tabs: Array<{ id: TabId; label: string; icon: React.ReactNode; badge?: string | number }> = [
-    { id: 'daily-log', label: t('tabDailyLog'), icon: <ClipboardEdit size={20} /> },
-    { id: 'calendar', label: t('tabCalendar'), icon: <CalendarDays size={20} /> },
-    { id: 'register', label: t('tabRegister'), icon: <BookOpen size={20} /> },
-    { id: 'charts', label: t('tabCharts'), icon: <BarChart3 size={20} /> },
+    {
+      id: 'daily-log',
+      label: t('tabDailyLog'),
+      icon: <DailyLogIcon triggerKey={pulse['daily-log']} />,
+    },
+    {
+      id: 'calendar',
+      label: t('tabCalendar'),
+      icon: <CalendarIcon triggerKey={pulse.calendar} />,
+    },
+    {
+      id: 'register',
+      label: t('tabRegister'),
+      icon: <RegisterBookIcon isOpen={activeTab === 'register'} />,
+    },
+    {
+      id: 'charts',
+      label: t('tabCharts'),
+      icon: <ChartsBarIcon triggerKey={pulse.charts} />,
+    },
     {
       id: 'chat',
       label: t('tabChat'),
-      icon: <MessageCircle size={20} />,
+      icon: <ChatBubbleIcon triggerKey={pulse.chat} />,
       badge:
         unreadChatCount > 0
           ? unreadChatCount > 99
@@ -45,7 +89,13 @@ export const AppNavigation: React.FC<NavProps> = ({ activeTab, onSelectTab }) =>
     {
       id: 'admin',
       label: t('tabAdmin'),
-      icon: <ShieldCheck size={20} />,
+      icon: (
+        <AdminLockIcon
+          isUnlocked={isAdminMode}
+          rattleKey={pulse.admin}
+          unlockBurstKey={unlockBurstKey}
+        />
+      ),
     },
   ];
 
@@ -57,7 +107,7 @@ export const AppNavigation: React.FC<NavProps> = ({ activeTab, onSelectTab }) =>
           key={tab.id}
           type="button"
           className={`m3-nav-dest ${active ? 'm3-nav-dest-active' : ''}`}
-          onClick={() => onSelectTab(tab.id)}
+          onClick={() => handleTabClick(tab.id)}
           aria-current={active ? 'page' : undefined}
         >
           <span className="m3-nav-indicator">
