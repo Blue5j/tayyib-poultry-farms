@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.14.0';
+export const APP_VERSION = '1.14.1';
 export const LAST_SEEN_VERSION_KEY = 'tpf_last_seen_version_v1';
 
 export interface ReleaseNote {
@@ -13,6 +13,24 @@ export interface ReleaseNote {
 }
 
 export const CHANGELOG: ReleaseNote[] = [
+  {
+    version: '1.14.1',
+    date: '2027-01-02',
+    titleEn: 'Fresh Icon Everywhere',
+    titleUr: 'ہر جگہ نیا فارم ہاؤس آئیکن',
+    shortSummaryEn:
+      'Added high-res PNG app icons and cache busting so browser tabs and installed Android home-screen icons switch cleanly to the new Farmhouse icon.',
+    shortSummaryUr:
+      'براؤزر ٹیب اور موبائل ہوم اسکرین پر نیا فارم ہاؤس آئیکن فوراً اپڈیٹ ہونے کے لیے نئے PNG آئیکنز اور کیشے ریفریش شامل کیا گیا۔',
+    bulletsEn: [
+      'Added crisp 192px and 512px PNG Farmhouse icons for Android home-screen shortcuts.',
+      'Refreshed browser tab favicon and offline cache so the old TPF icon clears automatically.',
+    ],
+    bulletsUr: [
+      'اینڈرائیڈ ہوم اسکرین کے لیے صاف 192px اور 512px فارم ہاؤس آئیکنز شامل کیے گئے۔',
+      'براؤزر ٹیب اور آف لائن کیشے ریفریش کر دیا گیا تاکہ پرانا TPF آئیکن خودبخود ہٹ جائے۔',
+    ],
+  },
   {
     version: '1.14.0',
     date: '2027-01-02',

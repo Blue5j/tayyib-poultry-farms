@@ -1,5 +1,12 @@
-const CACHE_NAME = 'tpf-ledger-v2';
-const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
+const CACHE_NAME = 'tpf-cache-v1.14.1';
+const APP_SHELL = [
+  './',
+  './index.html',
+  './manifest.webmanifest?v=1.14.1',
+  './icon.svg?v=1.14.1',
+  './icon-192.png?v=1.14.1',
+  './icon-512.png?v=1.14.1',
+];
 
 // Firebase Cloud Messaging background push support (v11 compat)
 try {
