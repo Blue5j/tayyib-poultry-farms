@@ -37,6 +37,7 @@ trigger: always_on
 
 ### Daily Log, UI & Urdu RTL Polish
 - Daily Log uses **plain type-only numeric inputs** with crisp borders and inline unit badges (`bags` / `birds`) — **no `-1` / `+0.5` / `+1` / `+5` stepper buttons**. Notes toggle is labeled **`Add Note`** (`نوٹ شامل کریں`).
+- **Farmhouse SVG Brand Icon**: Always use the custom illustrated SVG Poultry Farmhouse icon (`public/icon.svg` and `src/components/BrandIcon.tsx` — Deep Canopy Forest sky, golden sunrise, emerald hills, cream/terracotta barn, and golden rooster weathervane) everywhere (PWA icon, favicon, Navigation Rail, AuthGate) — never plain `TPF` text badges.
 - **6-tab navigation** (`Daily Log`, `Calendar`, `Register`, `Charts`, `Chat`, `Admin`) — Left Navigation Rail on desktop (`>= 900px`), 6-column Bottom Navigation Bar on mobile (`< 900px`) with zero horizontal overflow.
 - Bold, prominent, quirky multi-tone `26×26px` animated SVG tab icons (`NavTabIcons.tsx`), including dynamic real local yesterday/today dates on the flying Calendar page, open/close Register book, and 8-spark Admin padlock unlock.
 - Prominent, colorful, golden-bordered ringing-bell **`What's New`** pill (`UpdatesBoard.tsx`) that opens the full-screen Updates Board and hides itself cleanly on close (`×`) until the next version bump.

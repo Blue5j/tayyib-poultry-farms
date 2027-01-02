@@ -1,4 +1,106 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect width="64" height="64" rx="14" fill="#0D6E52" />
-  <text x="32" y="40" text-anchor="middle" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-weight="700" font-size="22" letter-spacing="0.5" fill="#FFFFFF">TPF</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Tayyib Poultry Farms Farmhouse Icon">
+  <defs>
+    <linearGradient id="tpf-sky" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#063B2D" />
+      <stop offset="55%" stop-color="#0A4D3C" />
+      <stop offset="100%" stop-color="#0D6E52" />
+    </linearGradient>
+    <radialGradient id="tpf-sun" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FEF3C7" />
+      <stop offset="60%" stop-color="#FBBF24" />
+      <stop offset="100%" stop-color="#F59E0B" />
+    </radialGradient>
+    <linearGradient id="tpf-roof" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F59E0B" />
+      <stop offset="55%" stop-color="#D97706" />
+      <stop offset="100%" stop-color="#B45309" />
+    </linearGradient>
+    <linearGradient id="tpf-hill-back" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#34D399" />
+      <stop offset="100%" stop-color="#10B981" />
+    </linearGradient>
+    <linearGradient id="tpf-hill-front" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#10B981" />
+      <stop offset="100%" stop-color="#047857" />
+    </linearGradient>
+    <clipPath id="tpf-frame">
+      <rect x="0" y="0" width="512" height="512" rx="112" ry="112" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#tpf-frame)">
+    <!-- Deep Canopy Forest sky backdrop -->
+    <rect x="0" y="0" width="512" height="512" fill="url(#tpf-sky)" />
+
+    <!-- Warm golden sunrise rays -->
+    <g stroke="#FDE68A" stroke-width="10" stroke-linecap="round" opacity="0.42">
+      <line x1="256" y1="62" x2="256" y2="30" />
+      <line x1="176" y1="84" x2="156" y2="56" />
+      <line x1="336" y1="84" x2="356" y2="56" />
+      <line x1="118" y1="142" x2="88" y2="124" />
+      <line x1="394" y1="142" x2="424" y2="124" />
+      <line x1="94" y1="214" x2="62" y2="210" />
+      <line x1="418" y1="214" x2="450" y2="210" />
+    </g>
+
+    <!-- Glowing rising sun behind the farmhouse -->
+    <circle cx="256" cy="212" r="118" fill="#FDE68A" opacity="0.16" />
+    <circle cx="256" cy="212" r="88" fill="url(#tpf-sun)" />
+
+    <!-- Rolling emerald pasture hills -->
+    <path d="M-20 388 Q125 318 278 364 T532 346 L532 520 L-20 520 Z" fill="url(#tpf-hill-back)" />
+    <path d="M-20 416 Q168 358 340 404 T532 384 L532 520 L-20 520 Z" fill="url(#tpf-hill-front)" />
+
+    <!-- Farmhouse shadow on meadow -->
+    <ellipse cx="256" cy="404" rx="146" ry="18" fill="#064E3B" opacity="0.45" />
+
+    <!-- Rooster weathervane perched on roof peak -->
+    <g transform="translate(256 106)">
+      <!-- Spire pole & crossbar -->
+      <line x1="0" y1="42" x2="0" y2="6" stroke="#FDE68A" stroke-width="6" stroke-linecap="round" />
+      <line x1="-22" y1="24" x2="22" y2="24" stroke="#FDE68A" stroke-width="5" stroke-linecap="round" />
+      <!-- Quirky little golden rooster silhouette -->
+      <path d="M-16 6 C-16 -6 -6 -14 4 -12 C10 -11 14 -6 17 -10 C20 -13 24 -10 21 -4 C19 1 13 6 4 7 L-10 7 C-16 7 -22 1 -24 -5 C-20 -3 -18 1 -16 6 Z" fill="#FBBF24" />
+      <!-- Coral-red rooster comb -->
+      <path d="M11 -11 C11 -17 16 -18 17 -13 C19 -17 24 -15 21 -10 Z" fill="#F43F5E" />
+      <!-- Tiny beak -->
+      <polygon points="21,-7 28,-4 21,-2" fill="#F59E0B" />
+    </g>
+
+    <!-- Farmhouse cream walls -->
+    <polygon points="122,254 256,146 390,254 390,398 122,398" fill="#FFFBEB" />
+    <!-- Subtle vertical barn siding lines -->
+    <g stroke="#F3E8D2" stroke-width="4" opacity="0.8">
+      <line x1="158" y1="234" x2="158" y2="394" />
+      <line x1="354" y1="234" x2="354" y2="394" />
+    </g>
+
+    <!-- Warm terracotta-amber pitched barn roof -->
+    <path d="M84 266 L256 128 L428 266 L402 288 L256 170 L110 288 Z" fill="url(#tpf-roof)" />
+    <!-- Crisp cream inner roof trim -->
+    <path d="M108 268 L256 149 L404 268" fill="none" stroke="#FEF3C7" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" />
+
+    <!-- Golden-lit arched loft window -->
+    <path d="M226 244 L226 218 A30 30 0 0 1 286 218 L286 244 Z" fill="#FBBF24" stroke="#92400E" stroke-width="7" stroke-linejoin="round" />
+    <line x1="256" y1="188" x2="256" y2="244" stroke="#92400E" stroke-width="6" />
+    <line x1="226" y1="220" x2="286" y2="220" stroke="#92400E" stroke-width="6" />
+
+    <!-- X-braced timber barn double doors -->
+    <rect x="190" y="280" width="132" height="118" rx="8" fill="#B45309" stroke="#78350F" stroke-width="7" />
+    <!-- Center door split -->
+    <line x1="256" y1="280" x2="256" y2="398" stroke="#78350F" stroke-width="7" />
+    <!-- Crisp cream X-bracing on left & right doors -->
+    <g stroke="#FEF3C7" stroke-width="6" stroke-linecap="round" opacity="0.92">
+      <line x1="201" y1="292" x2="245" y2="386" />
+      <line x1="245" y1="292" x2="201" y2="386" />
+      <line x1="267" y1="292" x2="311" y2="386" />
+      <line x1="311" y1="292" x2="267" y2="386" />
+    </g>
+    <!-- Brass door latch dots -->
+    <circle cx="244" cy="340" r="5" fill="#FDE68A" />
+    <circle cx="268" cy="340" r="5" fill="#FDE68A" />
+
+    <!-- Stone foundation base -->
+    <rect x="112" y="392" width="288" height="16" rx="8" fill="#064E3B" />
+  </g>
 </svg>

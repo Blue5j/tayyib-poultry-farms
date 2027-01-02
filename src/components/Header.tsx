@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useFarmStore } from '../lib/store';
 import type { TabId } from '../types';
+import { BrandIcon } from './BrandIcon';
 import {
   AdminLockIcon,
   CalendarIcon,
@@ -128,7 +129,7 @@ export const AppNavigation: React.FC<NavProps> = ({ activeTab, onSelectTab }) =>
       {/* Desktop Material 3 Navigation Rail (>= 900px) */}
       <aside className="m3-nav-rail no-print" aria-label="Primary Navigation Rail">
         <div className="m3-rail-brand" title="Tayyib Poultry Farms">
-          TPF
+          <BrandIcon size={48} />
         </div>
         <nav className="m3-rail-items">{renderDestinations()}</nav>
       </aside>
@@ -208,7 +209,7 @@ export const Header: React.FC<HeaderProps> = ({ onRequestAdminUnlock }) => {
         <div className="m3-top-bar-inner">
           <div className="brand-block">
             <div className="brand-stamp-mobile" aria-hidden="true">
-              TPF
+              <BrandIcon size={38} />
             </div>
             <div>
               <h1 className="brand-title">

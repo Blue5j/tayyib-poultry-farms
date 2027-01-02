@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.13.1';
+export const APP_VERSION = '1.14.0';
 export const LAST_SEEN_VERSION_KEY = 'tpf_last_seen_version_v1';
 
 export interface ReleaseNote {
@@ -13,6 +13,24 @@ export interface ReleaseNote {
 }
 
 export const CHANGELOG: ReleaseNote[] = [
+  {
+    version: '1.14.0',
+    date: '2027-01-02',
+    titleEn: 'New Farmhouse App Icon',
+    titleUr: 'نیا فارم ہاؤس آئیکن',
+    shortSummaryEn:
+      'Replaced the plain TPF letters with a custom illustrated farmhouse icon across the app, browser tab, and phone home screen.',
+    shortSummaryUr:
+      'سادہ TPF حروف کی جگہ اب ایپ، براؤزر ٹیب اور موبائل اسکرین پر خوبصورت فارم ہاؤس آئیکن نظر آتا ہے۔',
+    bulletsEn: [
+      'New colorful farmhouse icon featuring a rising sun, green pasture, barn doors, and a tiny golden rooster on the roof.',
+      'Updated everywhere — sign-in screen, side navigation bar, browser favicon, and installed Android app icon.',
+    ],
+    bulletsUr: [
+      'ابھرتے سورج، ہریالی، فارم ہاؤس اور چھت پر سنہری مرغے کے ساتھ نیا رنگین آئیکن شامل کیا گیا۔',
+      'سائن ان اسکرین، سائیڈ بار، براؤزر ٹیب اور انسٹال شدہ موبائل ایپ سب جگہ نیا آئیکن اپڈیٹ ہو گیا۔',
+    ],
+  },
   {
     version: '1.13.1',
     date: '2027-01-02',

@@ -4,11 +4,11 @@ import {
   ChevronDown,
   Globe,
   Settings,
-  Sprout,
   UserCheck,
 } from 'lucide-react';
 import { useFarmStore } from '../lib/store';
 import type { FirebaseWebConfig } from '../types';
+import { BrandIcon } from './BrandIcon';
 
 const GoogleMark: React.FC = () => (
   <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
@@ -94,22 +94,9 @@ export const AuthGate: React.FC = () => {
     <div className="auth-page">
       <div className="auth-card">
         <div className="auth-card-head">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
-            <div
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 8,
-                padding: '6px 12px',
-                borderRadius: 'var(--md-shape-pill)',
-                backgroundColor: 'rgba(255, 255, 255, 0.14)',
-                color: 'var(--forest-mint)',
-                fontSize: 12,
-                fontWeight: 700,
-              }}
-            >
-              <Sprout size={15} />
-              <span>TPF · VEHARI</span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
+            <div className="auth-brand-badge" aria-hidden="true">
+              <BrandIcon size={64} />
             </div>
 
             <button
