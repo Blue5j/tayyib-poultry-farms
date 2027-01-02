@@ -4,6 +4,7 @@ export type SyncStatus = 'synced' | 'pending' | 'offline';
 export type EntryStatus = 'approved' | 'queued' | 'rejected';
 export type FlockStatus = 'active' | 'closed';
 export type HealthTag = 'normal' | 'illness' | 'medicine' | 'vaccine' | 'weather';
+export type UserRole = 'Supervisor' | 'Manager' | 'Undefined';
 export type TabId =
   | 'daily-log'
   | 'calendar'
@@ -44,6 +45,7 @@ export interface ChatMessage {
   text: string;
   senderUid: string;
   senderName: string;
+  senderRole?: UserRole;
   senderPhotoURL?: string | null;
   createdAt: string; // ISO-8601 timestamp
   attachment?: ChatAttachment | null;
@@ -188,6 +190,7 @@ export interface UserProfile {
   uid: string;
   displayName: string;
   email: string;
+  role: UserRole;
   photoURL?: string;
   permitted: boolean;
   permittedAt?: string;

@@ -53,10 +53,10 @@ const CHART_KINDS: Array<{ id: ChatChartKind; labelEn: string; labelUr: string }
 export const ChatView: React.FC = () => {
   const {
     currentUser,
-    isAdminMode,
     flocks,
     logs,
     messages,
+    users,
     language,
     t,
     sendMessage,
@@ -69,6 +69,26 @@ export const ChatView: React.FC = () => {
     getComputedLogs,
     getFlockSummary,
   } = useFarmStore();
+
+  const resolveSenderRole = (m: ChatMessage): 'Manager' | 'Supervisor' | 'Undefined' => {
+    if (m.senderRole) return m.senderRole;
+    const found = users.find((u) => u.uid === m.senderUid);
+    return found?.role ?? 'Undefined';
+  };
+
+  const getRoleLabel = (role: 'Manager' | 'Supervisor' | 'Undefined') =>
+    role === 'Manager'
+      ? t('roleManager')
+      : role === 'Supervisor'
+      ? t('roleSupervisor')
+      : t('roleUndefined');
+
+  const getRoleBadgeClass = (role: 'Manager' | 'Supervisor' | 'Undefined') =>
+    role === 'Manager'
+      ? 'role-badge role-badge-manager'
+      : role === 'Supervisor'
+      ? 'role-badge role-badge-supervisor'
+      : 'role-badge role-badge-undefined';
 
   const [text, setText] = useState('');
   const [attachment, setAttachment] = useState<ChatAttachment | null>(null);
@@ -397,7 +417,8 @@ export const ChatView: React.FC = () => {
 
               const m = item.msg;
               const isMine = currentUser?.uid === m.senderUid;
-              const canDelete = isMine || isAdminMode;
+              const canDelete = isMine || currentUser?.role === 'Manager';
+              const senderRole = resolveSenderRole(m);
               const initials = (m.senderName || 'U').trim().charAt(0).toUpperCase();
 
               return (
@@ -414,6 +435,9 @@ export const ChatView: React.FC = () => {
                   <div className={`chat-bubble ${isMine ? 'chat-bubble-mine' : ''}`}>
                     <div className="chat-bubble-meta">
                       <span className="chat-sender">{m.senderName}</span>
+                      <span className={getRoleBadgeClass(senderRole)}>
+                        {getRoleLabel(senderRole)}
+                      </span>
                       <span className="chat-time mono">{formatTimeShort(m.createdAt)}</span>
                       {canDelete && (
                         <button

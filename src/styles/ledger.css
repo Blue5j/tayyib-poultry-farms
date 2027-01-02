@@ -134,6 +134,10 @@ html[dir='rtl'] body {
   line-height: 1.75;
 }
 
+html[dir='rtl'] * {
+  letter-spacing: 0 !important;
+}
+
 button,
 input,
 select,
@@ -567,6 +571,64 @@ a:focus:not(:focus-visible) {
   color: var(--amber-deep);
 }
 
+.sync-pill-no-internet {
+  background-color: #dc2626;
+  color: #ffffff;
+}
+
+.sync-dot-no-internet {
+  background-color: #ffffff;
+}
+
+.sync-popover-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.sync-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  inset-inline-end: 0;
+  min-width: 240px;
+  max-width: 320px;
+  background-color: var(--bg-surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  box-shadow: var(--shadow-lift);
+  z-index: 80;
+  font-size: 12px;
+  animation: viewEnter 180ms ease-out both;
+}
+
+/* Role Badges (Chat & Admin Team Members) */
+.role-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--md-shape-pill);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.role-badge-manager {
+  background-color: #fee2e2;
+  color: #dc2626;
+}
+
+.role-badge-supervisor {
+  background-color: #fef3c7;
+  color: #b45309;
+}
+
+.role-badge-undefined {
+  background-color: #f3f4f6;
+  color: #4b5563;
+}
+
 .sync-dot {
   width: 7px;
   height: 7px;
@@ -780,7 +842,7 @@ a:focus:not(:focus-visible) {
   padding: 4px 20px 20px;
 }
 
-/* Big-Number Tactile Input Well + Stepper Pills */
+/* Plain Type-Only Big-Number Input Fields (Zero Steppers) */
 .big-num-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -788,86 +850,61 @@ a:focus:not(:focus-visible) {
   margin-bottom: 14px;
 }
 
-.big-num-well {
-  background-color: var(--bg-canvas);
-  border-radius: 18px;
-  padding: 12px 14px;
+.plain-num-field {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  border: 1.5px solid transparent;
-  transition: border-color var(--md-spring-effects-fast), background-color var(--md-spring-effects-fast);
+  gap: 6px;
 }
 
-.big-num-well:focus-within {
+.plain-num-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   background-color: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 14px;
+  padding: 8px 14px;
+  min-height: 58px;
+  transition: border-color var(--md-spring-effects-fast), box-shadow var(--md-spring-effects-fast);
+}
+
+.plain-num-input-wrap:hover {
+  border-color: #94a3b8;
+}
+
+.plain-num-input-wrap:focus-within {
   border-color: var(--forest);
+  box-shadow: 0 0 0 3px rgba(10, 77, 60, 0.15);
 }
 
 .big-num-input {
   width: 100%;
+  min-width: 0;
   border: none;
   background: transparent;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 32px;
+  font-size: 28px;
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1.15;
   color: var(--ink);
   padding: 2px 0;
   outline: none;
 }
 
 .big-num-input::placeholder {
-  color: #b4bcb6;
+  color: #94a3b8;
 }
 
-.stepper-row {
-  display: flex;
-  gap: 6px;
-}
-
-.stepper-pill {
-  flex: 1;
-  min-height: 36px;
-  padding: 4px 6px;
-  border: 1px solid var(--border);
-  border-radius: var(--md-shape-pill);
-  background-color: var(--bg-surface);
-  color: var(--ink);
-  font-family: var(--font-mono);
+.plain-num-unit {
   font-size: 12px;
   font-weight: 700;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  transition:
-    transform var(--md-spring-spatial-fast),
-    background-color var(--md-spring-effects-fast),
-    border-radius var(--md-spring-spatial-fast);
-}
-
-.stepper-pill:hover {
-  background-color: var(--bg-tonal);
-  transform: translateY(-1px);
-}
-
-.stepper-pill:active {
-  transform: scale(0.92);
+  color: var(--ink-secondary);
+  background-color: var(--bg-canvas);
+  padding: 4px 10px;
   border-radius: var(--md-shape-pill);
-}
-
-.stepper-pill-feed:hover {
-  background-color: var(--amber-pill);
-  border-color: var(--amber);
-  color: var(--amber-deep);
-}
-
-.stepper-pill-mort:hover {
-  background-color: var(--crimson-pill);
-  border-color: var(--crimson);
-  color: var(--crimson-deep);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 /* Live Totals Strip inside Focal Card */

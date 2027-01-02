@@ -268,27 +268,38 @@ export const ChartsView: React.FC<ChartsViewProps> = ({ onJumpToDate }) => {
         survivalPct: Number((100 - r.cumulativeMortalityPct).toFixed(2)),
       }));
 
-      const xAxisLabel = alignBy === 'age' ? 'Flock Age (Day)' : 'Date';
+      const xAxisLabel =
+        alignBy === 'age'
+          ? language === 'ur'
+            ? 'فلاک عمر (دن)'
+            : 'Flock Age (Day)'
+          : t('colDate');
       let seriesLabels: string[] = [];
       let exportRows: Array<Array<string | number>> = [];
       let chartType: 'LINE' | 'COLUMN' | 'COMBO' = 'LINE';
 
       if (metric === 'feed') {
-        seriesLabels = ['24h Feed (Bags)', 'Cum. Feed (Bags)'];
+        seriesLabels =
+          language === 'ur'
+            ? ['24 گھنٹے فیڈ (بوریاں)', 'مجموعی فیڈ (بوریاں)']
+            : ['24h Feed (Bags)', 'Cum. Feed (Bags)'];
         exportRows = mapped.map((r) => [r.xLabel, r.dailyFeedBags, r.cumulativeFeedBags]);
         chartType = 'COLUMN';
       } else if (metric === 'mortality') {
-        seriesLabels = ['24h Mortality', 'Cum. Mortality'];
+        seriesLabels =
+          language === 'ur'
+            ? ['24 گھنٹے اموات', 'مجموعی اموات']
+            : ['24h Mortality', 'Cum. Mortality'];
         exportRows = mapped.map((r) => [r.xLabel, r.dailyMortality24h, r.cumulativeMortality]);
         chartType = 'COLUMN';
       } else if (metric === 'feedPerBird') {
-        seriesLabels = ['Feed / Bird (kg)'];
+        seriesLabels = [t('metricFeedPerBird')];
         exportRows = mapped.map((r) => [r.xLabel, r.feedPerBirdKg]);
       } else if (metric === 'mortalityPct') {
-        seriesLabels = ['Cum. Mortality (%)'];
+        seriesLabels = [t('metricCumMortPct')];
         exportRows = mapped.map((r) => [r.xLabel, r.cumulativeMortalityPct]);
       } else {
-        seriesLabels = ['Survival (%)'];
+        seriesLabels = [language === 'ur' ? 'بقا (%)' : 'Survival (%)'];
         exportRows = mapped.map((r) => [r.xLabel, r.survivalPct]);
       }
 
@@ -768,7 +779,8 @@ export const ChartsView: React.FC<ChartsViewProps> = ({ onJumpToDate }) => {
                   <span style={{ fontSize: 12.5, color: '#A7F3D0' }}>{t('bagsShort')}</span>
                 </div>
                 <div style={{ ...monoStyle, fontSize: 11.5, color: '#D1FAE5', marginTop: 3 }}>
-                  {primarySummary.cumulativeFeedKg.toLocaleString()} {t('kgShort')} · {primarySummary.feedPerBirdKg.toFixed(3)} kg/b
+                  {primarySummary.cumulativeFeedKg.toLocaleString()} {t('kgUnit')} · {primarySummary.feedPerBirdKg.toFixed(3)}{' '}
+                  {t('kgUnit')}/{language === 'ur' ? 'پرندہ' : 'bird'}
                 </div>
               </div>
 
@@ -794,7 +806,8 @@ export const ChartsView: React.FC<ChartsViewProps> = ({ onJumpToDate }) => {
                   {primarySummary.cumulativeMortality.toLocaleString()}
                 </div>
                 <div style={{ ...monoStyle, fontSize: 11.5, color: '#FCA5A5', marginTop: 3 }}>
-                  {primarySummary.cumulativeMortalityPct}% ({primarySummary.loggedDays}/{primarySummary.expectedDays}d)
+                  {primarySummary.cumulativeMortalityPct}% ({primarySummary.loggedDays}/{primarySummary.expectedDays}{' '}
+                  {t('dayLabel')})
                 </div>
               </div>
             </div>
@@ -846,7 +859,7 @@ export const ChartsView: React.FC<ChartsViewProps> = ({ onJumpToDate }) => {
               <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
                 <span style={{ ...monoStyle, fontSize: 20, fontWeight: 700 }}>{survivalPct.toFixed(1)}%</span>
                 <span style={{ fontSize: 10.5, color: '#A7F3D0', fontWeight: 600 }}>
-                  {language === 'ur' ? 'زندہ' : 'Alive'}
+                  {t('aliveLabel')}
                 </span>
               </div>
             </div>
@@ -858,7 +871,7 @@ export const ChartsView: React.FC<ChartsViewProps> = ({ onJumpToDate }) => {
                   type: 'chart',
                   chartKind: 'survival',
                   flockId: primaryFlock.id,
-                  label: `${primaryFlock.flockNumber} · ${survivalPct.toFixed(1)}% ${language === 'ur' ? 'زندہ' : 'Survival'}`,
+                  label: `${primaryFlock.flockNumber} · ${survivalPct.toFixed(1)}% ${t('aliveLabel')}`,
                 })
               }
               style={{
@@ -1339,7 +1352,7 @@ export const ChartsView: React.FC<ChartsViewProps> = ({ onJumpToDate }) => {
                               {isBest && (
                                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, padding: '1px 7px', borderRadius: 9999, backgroundColor: '#D1FAE5', color: '#065F46', fontSize: 10, fontFamily: FONT_DISPLAY }}>
                                   <Award size={10} />
-                                  {language === 'ur' ? 'بہترین' : 'Best'}
+                                  {t('bestBadge')}
                                 </span>
                               )}
                             </div>
@@ -1354,7 +1367,9 @@ export const ChartsView: React.FC<ChartsViewProps> = ({ onJumpToDate }) => {
                       </td>
                       <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end' }}>{s.flock.initialBirdCount.toLocaleString()}</td>
                       <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end' }}>{s.loggedDays}/{s.expectedDays} ({s.dataCompletenessPct}%)</td>
-                      <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end', color: '#0A4D3C', fontWeight: 700 }}>{s.cumulativeFeedBags} ({s.cumulativeFeedKg.toLocaleString()} kg)</td>
+                      <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end', color: '#0A4D3C', fontWeight: 700 }}>
+                        {s.cumulativeFeedBags} ({s.cumulativeFeedKg.toLocaleString()} {t('kgUnit')})
+                      </td>
                       <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end', fontWeight: 700 }}>{s.feedPerBirdKg.toFixed(3)}</td>
                       <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end', color: '#DC2626', fontWeight: 700 }}>{s.cumulativeMortality.toLocaleString()}</td>
                       <td style={{ ...tdStyle, ...monoStyle, textAlign: 'end', color: '#DC2626', fontWeight: 700 }}>{s.cumulativeMortalityPct}%</td>
@@ -1460,7 +1475,8 @@ export const ChartsView: React.FC<ChartsViewProps> = ({ onJumpToDate }) => {
                       {t('dayLabel')} {row.flockAgeDay} · {row.date}
                     </div>
                     <div style={{ ...monoStyle, fontSize: 11, color: '#4B5563' }}>
-                      Mort: {row.dailyMortality24h} · Feed: {row.dailyFeedBags}
+                      {language === 'ur' ? 'اموات' : 'Mort'}: {row.dailyMortality24h} ·{' '}
+                      {language === 'ur' ? 'فیڈ' : 'Feed'}: {row.dailyFeedBags}
                     </div>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>

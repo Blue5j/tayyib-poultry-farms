@@ -35,7 +35,7 @@ function toIsoDate(year: number, monthIndex: number, day: number): string {
 }
 
 export const CalendarView: React.FC<CalendarViewProps> = ({ onSelectDateForLog }) => {
-  const { flocks, logs, language, t, discussInChat } = useFarmStore();
+  const { currentUser, users, flocks, logs, language, t, discussInChat } = useFarmStore();
 
   const todayIso = getTodayIso();
   const [todayYear, todayMonth] = todayIso.split('-').map(Number);
@@ -44,7 +44,41 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onSelectDateForLog }
   const [viewMonth, setViewMonth] = useState<number>(todayMonth - 1); // 0-indexed
   const [selectedDayIso, setSelectedDayIso] = useState<string | null>(null);
 
-  const streak = useMemo(() => computeLoggingStreak(logs, todayIso), [logs, todayIso]);
+  const isSupervisor = currentUser?.role === 'Supervisor';
+  const supervisors = useMemo(
+    () => users.filter((u) => u.role === 'Supervisor'),
+    [users]
+  );
+  const [selectedSupervisorUid, setSelectedSupervisorUid] = useState<string>('all');
+
+  // Filter logs & streak according to role:
+  // - Supervisors see their own logging streak & farm schedule
+  // - Managers / Undefined see Supervisors' logs & streaks (All Supervisors or individual Supervisor)
+  const supervisorUids = useMemo(
+    () => new Set(supervisors.map((s) => s.uid)),
+    [supervisors]
+  );
+
+  const scopedLogs = useMemo(() => {
+    if (isSupervisor) return logs;
+    if (selectedSupervisorUid !== 'all') {
+      return logs.filter((l) => l.submittedByUid === selectedSupervisorUid);
+    }
+    if (supervisorUids.size > 0) {
+      return logs.filter((l) => supervisorUids.has(l.submittedByUid));
+    }
+    return logs;
+  }, [isSupervisor, logs, selectedSupervisorUid, supervisorUids]);
+
+  const streak = useMemo(
+    () =>
+      computeLoggingStreak(
+        scopedLogs,
+        todayIso,
+        !isSupervisor && selectedSupervisorUid !== 'all' ? selectedSupervisorUid : undefined
+      ),
+    [scopedLogs, todayIso, isSupervisor, selectedSupervisorUid]
+  );
 
   const loggedDateSet = useMemo(() => new Set(streak.loggedDates), [streak.loggedDates]);
 
@@ -104,7 +138,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onSelectDateForLog }
       let status: 'logged' | 'missing' | 'future' | 'before';
       if (loggedDateSet.has(iso)) {
         status = 'logged';
-      } else if (iso > todayIso) {
+      } else if (iso >= todayIso) {
+        // Current day (todayIso) is NEVER red/missing — always grey until logged!
         status = 'future';
       } else if (iso >= trackingStartIso) {
         status = 'missing';
@@ -118,8 +153,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onSelectDateForLog }
 
   const selectedDayLogs = useMemo(() => {
     if (!selectedDayIso) return [];
-    return logs.filter((l) => l.date === selectedDayIso && l.entryStatus !== 'rejected');
-  }, [logs, selectedDayIso]);
+    return scopedLogs.filter((l) => l.date === selectedDayIso && l.entryStatus !== 'rejected');
+  }, [scopedLogs, selectedDayIso]);
 
   const weekdays = language === 'ur' ? WEEKDAYS_UR : WEEKDAYS_EN;
   const tierName = language === 'ur' ? streak.tierNameUr : streak.tierNameEn;
@@ -132,6 +167,50 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ onSelectDateForLog }
 
   return (
     <div className="view-enter">
+      {/* Manager / Non-Supervisor View: Supervisor Switcher Bar */}
+      {!isSupervisor && (
+        <div
+          className="ledger-panel"
+          style={{
+            padding: '12px 18px',
+            marginBottom: 14,
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+          }}
+        >
+          <span style={{ fontWeight: 700, fontSize: 13, color: 'var(--ink)' }}>
+            {t('calendarSupervisorFilter')}:
+          </span>
+          <div className="chip-row">
+            <button
+              type="button"
+              className={`chip-btn ${selectedSupervisorUid === 'all' ? 'chip-btn-active' : ''}`}
+              onClick={() => setSelectedSupervisorUid('all')}
+            >
+              {t('allSupervisors')}
+            </button>
+            {supervisors.map((sup) => (
+              <button
+                key={sup.uid}
+                type="button"
+                className={`chip-btn ${selectedSupervisorUid === sup.uid ? 'chip-btn-active' : ''}`}
+                onClick={() => setSelectedSupervisorUid(sup.uid)}
+              >
+                {sup.displayName}
+              </button>
+            ))}
+            {supervisors.length === 0 && (
+              <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
+                {t('noSupervisorsYet')}
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* STREAK HERO CARD (Hen Mascot IN FRONT OF the big streak number!) */}
       <section
         className={`streak-hero-card ${streak.isReset ? 'streak-hero-reset' : ''}`}

@@ -381,7 +381,8 @@ export const ReferenceViewer: React.FC<ReferenceViewerProps> = ({ onJumpToDate }
                   {summary.cumulativeFeedBags} {t('bagsShort')}
                 </div>
                 <div style={{ ...monoStyle, fontSize: 11.5, color: '#D1FAE5' }}>
-                  {summary.cumulativeFeedKg.toLocaleString()} {t('kgShort')} · {summary.feedPerBirdKg.toFixed(3)} kg/bird
+                  {summary.cumulativeFeedKg.toLocaleString()} {t('kgUnit')} · {summary.feedPerBirdKg.toFixed(3)}{' '}
+                  {t('kgUnit')}/{language === 'ur' ? 'پرندہ' : 'bird'}
                 </div>
               </div>
 
@@ -401,7 +402,7 @@ export const ReferenceViewer: React.FC<ReferenceViewerProps> = ({ onJumpToDate }
                   {summary.cumulativeMortality.toLocaleString()}
                 </div>
                 <div style={{ ...monoStyle, fontSize: 11.5, color: '#FCA5A5' }}>
-                  {summary.cumulativeMortalityPct}% ({summary.loggedDays}/{summary.expectedDays}d)
+                  {summary.cumulativeMortalityPct}% ({summary.loggedDays}/{summary.expectedDays} {t('dayLabel')})
                 </div>
               </div>
             </div>
@@ -428,7 +429,7 @@ export const ReferenceViewer: React.FC<ReferenceViewerProps> = ({ onJumpToDate }
             </svg>
             <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
               <span style={{ ...monoStyle, fontSize: 20, fontWeight: 700 }}>{survivalPct.toFixed(1)}%</span>
-              <span style={{ fontSize: 11, color: '#A7F3D0', fontWeight: 600 }}>{language === 'ur' ? 'زندہ' : 'Alive'}</span>
+              <span style={{ fontSize: 11, color: '#A7F3D0', fontWeight: 600 }}>{t('aliveLabel')}</span>
             </div>
           </div>
         </div>

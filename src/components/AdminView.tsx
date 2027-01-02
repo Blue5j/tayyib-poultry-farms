@@ -596,39 +596,57 @@ export const AdminView: React.FC<AdminViewProps> = ({ onRequestAdminUnlock }) =>
         </button>
 
         {openEmployees && (
-          <div className="table-scroll">
-            <table className="ledger-table">
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Email</th>
-                  <th>Role</th>
-                </tr>
-              </thead>
-              <tbody>
-                {teamMembers.length === 0 ? (
+          <div>
+            <div style={{ padding: '0 22px 10px', fontSize: 12, color: 'var(--ink-secondary)' }}>
+              {t('roleBackendHint')}
+            </div>
+            <div className="table-scroll">
+              <table className="ledger-table">
+                <thead>
                   <tr>
-                    <td colSpan={3} style={{ textAlign: 'center', padding: 20, color: 'var(--ink-muted)' }}>
-                      {language === 'ur'
-                        ? 'ابھی تک کوئی ٹیم ممبر موجود نہیں۔'
-                        : 'No team members signed in yet.'}
-                    </td>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Role</th>
                   </tr>
-                ) : (
-                  teamMembers.map((u) => (
-                    <tr key={u.uid}>
-                      <td style={{ fontWeight: 700 }}>{u.displayName}</td>
-                      <td className="mono">{u.email}</td>
-                      <td>
-                        <span className="badge badge-feed">
-                          {u.isAdmin ? 'Admin' : 'Staff'}
-                        </span>
+                </thead>
+                <tbody>
+                  {teamMembers.length === 0 ? (
+                    <tr>
+                      <td colSpan={3} style={{ textAlign: 'center', padding: 20, color: 'var(--ink-muted)' }}>
+                        {language === 'ur'
+                          ? 'ابھی تک کوئی ٹیم ممبر موجود نہیں۔'
+                          : 'No team members signed in yet.'}
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : (
+                    teamMembers.map((u) => {
+                      const role = u.role ?? 'Undefined';
+                      const roleClass =
+                        role === 'Manager'
+                          ? 'role-badge role-badge-manager'
+                          : role === 'Supervisor'
+                          ? 'role-badge role-badge-supervisor'
+                          : 'role-badge role-badge-undefined';
+                      const roleLabel =
+                        role === 'Manager'
+                          ? t('roleManager')
+                          : role === 'Supervisor'
+                          ? t('roleSupervisor')
+                          : t('roleUndefined');
+                      return (
+                        <tr key={u.uid}>
+                          <td style={{ fontWeight: 700 }}>{u.displayName}</td>
+                          <td className="mono">{u.email}</td>
+                          <td>
+                            <span className={roleClass}>{roleLabel}</span>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </div>

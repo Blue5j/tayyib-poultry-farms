@@ -304,8 +304,10 @@ describe('SRS Section 19 — Feed & Register Calculations', () => {
       makeLog({ flockId: flock.id, date: '2026-03-01' }),
       makeLog({ flockId: flock.id, date: '2026-03-03' }),
     ];
+    // Today (2026-03-04) is NEVER flagged as missing — only strictly past days (< todayIso)
     const missing = detectMissingDates(flock, logs, '2026-03-04');
-    expect(missing).toEqual(['2026-03-02', '2026-03-04']);
+    expect(missing).toEqual(['2026-03-02']);
+    expect(missing).not.toContain('2026-03-04');
   });
 
   it('Per-Log Export Test: buildSingleLogExportData exports ANY historical (non-latest) log accurately', () => {
@@ -477,9 +479,9 @@ describe('SRS Section 19 — Feed & Register Calculations', () => {
     expect(summaryBefore.remainingBirds).toBe(9975);
     expect(summaryBefore.feedPerBirdKg).toBe(0.2);
 
-    // detectMissingDates skips dates <= openingAsOfDate (2026-12-20..2026-12-28)
+    // detectMissingDates skips dates <= openingAsOfDate AND never includes todayIso (2026-12-30)
     const missingBefore = detectMissingDates(flock, [], '2026-12-30');
-    expect(missingBefore).toEqual(['2026-12-29', '2026-12-30']);
+    expect(missingBefore).toEqual(['2026-12-29']);
 
     // 2. Logging first digital entry (5 bags, 3 mort) on 2026-12-29 adds cleanly on top
     const logs: DailyLog[] = [
@@ -507,7 +509,7 @@ describe('SRS Section 19 — Feed & Register Calculations', () => {
     expect(summaryAfter.cumulativeFeedKg).toBe(2250);
     expect(summaryAfter.cumulativeMortality).toBe(28);
     expect(summaryAfter.remainingBirds).toBe(9972);
-    expect(summaryAfter.missingDates).toEqual(['2026-12-30']);
+    expect(summaryAfter.missingDates).toEqual([]);
   });
 
   it('Google Sheets Export Builders & Empty-Sheet Guard: produces non-empty rows + native addChart specs and rejects 0-row exports', async () => {

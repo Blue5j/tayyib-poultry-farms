@@ -1,12 +1,11 @@
 import React from 'react';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { DailyLog, UserProfile } from '../../types';
+import type { UserProfile } from '../../types';
 import { addDaysIso, buildAgeComparisonDataset } from '../calculations';
 import { buildSampleData, DEFAULT_SETTINGS } from '../sampleData';
 import {
   ADMIN_PASSWORD,
-  applyUserPermit,
   determineInitialEntryStatus,
   StoreProvider,
   stripUndefined,
@@ -75,63 +74,22 @@ describe('SRS Section 19 — Clean Start, Session Persistence, Queue, Permit, Ad
     expect(verifyAdminPassword('muhammad1numan1ahsa')).toBe(false);
   });
 
-  it('First-Log Queue Removed: determineInitialEntryStatus always returns approved for any user', () => {
+  it('First-Log Queue Removed & Default Role: determineInitialEntryStatus always returns approved and new users default to Supervisor', () => {
     const newUser: UserProfile = {
       uid: 'user-bilal',
       displayName: 'Bilal',
       email: 'bilal@tayyibpoultry.pk',
-      permitted: false,
+      role: 'Supervisor',
+      permitted: true,
       createdAt: '2026-03-10T08:00:00.000Z',
       lastSeenAt: '2026-03-10T08:00:00.000Z',
     };
 
-    const adminUser: UserProfile = {
-      uid: 'user-numan',
-      displayName: 'Numan',
-      email: 'numan@tayyibpoultry.pk',
-      permitted: true,
-      isAdmin: true,
-      createdAt: '2026-01-01T06:00:00.000Z',
-      lastSeenAt: '2026-03-10T08:00:00.000Z',
-    };
-
-    // Queue is completely removed: even a fresh user saves directly as approved
     expect(determineInitialEntryStatus(newUser)).toBe('approved');
-
-    // Legacy applyUserPermit helper remains safe if called
-    const legacyQueuedLog: DailyLog = {
-      id: 'flk-2026-04_2026-03-10',
-      flockId: 'flk-2026-04',
-      shedId: 'shed-1',
-      date: '2026-03-10',
-      dayFeedBags: 5,
-      nightFeedBags: 5,
-      dayMortality: 2,
-      nightMortality: 1,
-      remarks: 'First shift entry',
-      healthTags: ['normal'],
-      entryStatus: 'queued',
-      isBackdated: false,
-      isEdited: false,
-      submittedByUid: newUser.uid,
-      submittedByName: newUser.displayName,
-      submittedByEmail: newUser.email,
-      createdAt: '2026-03-10T18:00:00.000Z',
-      updatedAt: '2026-03-10T18:00:00.000Z',
-    };
-
-    const result = applyUserPermit(
-      [adminUser, newUser],
-      [legacyQueuedLog],
-      newUser.uid,
-      adminUser,
-      '2026-03-10T19:00:00.000Z'
-    );
-    expect(result.approvedLogIds).toEqual([legacyQueuedLog.id]);
-    expect(result.logs[0].entryStatus).toBe('approved');
+    expect(newUser.role).toBe('Supervisor');
   });
 
-  it('StoreProvider integration: new user is immediately permitted and logs save directly as approved with pendingQueueCount === 0', async () => {
+  it('StoreProvider integration: new user defaults to Supervisor role, is immediately permitted, and logs save directly as approved', async () => {
     const wrapper: React.FC<{ children: React.ReactNode }> = ({ children }) =>
       React.createElement(StoreProvider, null, children);
 
@@ -154,11 +112,12 @@ describe('SRS Section 19 — Clean Start, Session Persistence, Queue, Permit, Ad
       createdFlockId = res.flock!.id;
     });
 
-    // Sign in as new employee -> immediately permitted: true
+    // Sign in as supervisor -> role defaults to 'Supervisor' and permitted: true
     act(() => {
-      result.current.signInDemoUser('new-employee');
+      result.current.signInDemoUser('supervisor');
     });
     expect(result.current.currentUser?.permitted).toBe(true);
+    expect(result.current.currentUser?.role).toBe('Supervisor');
 
     // Submit first log -> saves directly as approved (no queue!)
     const firstDate = placementDate;
@@ -171,15 +130,13 @@ describe('SRS Section 19 — Clean Start, Session Persistence, Queue, Permit, Ad
         nightFeedBags: 4,
         dayMortality: 1,
         nightMortality: 2,
-        remarks: 'New employee direct approved log',
+        remarks: 'Direct approved log',
         healthTags: ['normal'],
       });
     });
 
     expect(firstRes!.ok).toBe(true);
     expect(firstRes!.log?.entryStatus).toBe('approved');
-    expect(result.current.pendingQueueCount).toBe(0);
-    expect(result.current.queuedLogs).toHaveLength(0);
 
     // Admin password check via store
     act(() => {
@@ -210,7 +167,6 @@ describe('SRS Section 19 — Clean Start, Session Persistence, Queue, Permit, Ad
 
     expect(secondRes!.ok).toBe(true);
     expect(secondRes!.log?.entryStatus).toBe('approved');
-    expect(result.current.pendingQueueCount).toBe(0);
   });
 
   it('Admin Log Delete recalculates subsequent days, FlockSummary, missingDates, age comparison, and appends LOG_DELETED audit', async () => {
@@ -522,31 +478,42 @@ describe('SRS Section 19 — Clean Start, Session Persistence, Queue, Permit, Ad
     });
     expect(secondMount.result.current.unreadChatCount).toBe(0);
 
-    // Non-admin Bilal CANNOT delete Ashraf's message
+    // Supervisor CANNOT delete someone else's message EVEN IF isAdminMode is true!
+    act(() => {
+      expect(secondMount.result.current.unlockAdminMode('muhammad1numan1ahsan')).toBe(true);
+    });
+    expect(secondMount.result.current.currentUser?.role).toBe('Supervisor');
     await act(async () => {
       try {
         await secondMount.result.current.deleteMessage(msg1Id);
       } catch {
-        // expected rejection or no-op
+        // expected rejection
       }
     });
     expect(secondMount.result.current.messages.some((m) => m.id === msg1Id)).toBe(true);
 
-    // Bilal CAN send and delete his own message
+    // Supervisor CAN send and delete their own message
     await act(async () => {
       await secondMount.result.current.sendMessage('My own message');
     });
     const ownMsg = secondMount.result.current.messages.find((m) => m.text === 'My own message')!;
     expect(ownMsg).toBeDefined();
+    expect(ownMsg.senderRole).toBe('Supervisor');
     await act(async () => {
       await secondMount.result.current.deleteMessage(ownMsg.id);
     });
     expect(secondMount.result.current.messages.some((m) => m.id === ownMsg.id)).toBe(false);
 
-    // Admin Mode CAN delete any user's message
-    act(() => {
-      expect(secondMount.result.current.unlockAdminMode('muhammad1numan1ahsan')).toBe(true);
+    // Switch to Manager ('admin' demo role) -> Manager CAN delete any user's message (even without Admin Mode!)
+    await act(async () => {
+      await secondMount.result.current.signOut();
     });
+    act(() => {
+      secondMount.result.current.signInDemoUser('admin');
+    });
+    expect(secondMount.result.current.currentUser?.role).toBe('Manager');
+    expect(secondMount.result.current.isAdminMode).toBe(false);
+
     await act(async () => {
       await secondMount.result.current.deleteMessage(msg2Id);
     });

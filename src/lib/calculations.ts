@@ -263,18 +263,20 @@ export function computeFlockLogs(
 }
 
 /**
- * Detect missing dates between placementDate and endDate (today for active flocks,
- * or closureDate for closed flocks).
+ * Detect missing dates between placementDate and YESTERDAY (strictly past days < todayIso;
+ * today is NEVER flagged as missing because the day is still in progress).
+ * For closed flocks, caps at min(closureDate, yesterday).
  */
 export function detectMissingDates(
   flock: Flock,
   logs: DailyLog[],
   todayIso: string = getTodayIso()
 ): string[] {
+  const yesterdayIso = addDaysIso(todayIso, -1);
   const endDate =
-    flock.status === 'closed' && flock.closureDate
+    flock.status === 'closed' && flock.closureDate && flock.closureDate < yesterdayIso
       ? flock.closureDate
-      : todayIso;
+      : yesterdayIso;
 
   const startDate =
     flock.openingAsOfDate &&
@@ -420,18 +422,25 @@ export function buildAgeComparisonDataset(
 }
 
 /**
- * Compute Duolingo-style logging streak across all non-rejected logs.
+ * Compute Duolingo-style logging streak across all non-rejected logs
+ * (optionally filtered to a specific supervisor UID).
  * Full-Week Reset Rule: If >= 7 days have passed since the last log, streak resets to 0 (isReset = true).
  * Otherwise, every logged day in the active run (gaps < 7 days) grows the streak infinitely.
  */
 export function computeLoggingStreak(
   logs: DailyLog[],
-  todayIso: string = getTodayIso()
+  todayIso: string = getTodayIso(),
+  filterByUid?: string
 ): StreakInfo {
   const uniqueDates = Array.from(
     new Set(
       logs
-        .filter((l) => l.entryStatus !== 'rejected' && l.date <= todayIso)
+        .filter(
+          (l) =>
+            l.entryStatus !== 'rejected' &&
+            l.date <= todayIso &&
+            (!filterByUid || l.submittedByUid === filterByUid)
+        )
         .map((l) => l.date)
     )
   ).sort((a, b) => a.localeCompare(b));

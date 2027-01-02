@@ -39,6 +39,7 @@ import type {
   SyncStatus,
   TabId,
   UserProfile,
+  UserRole,
 } from '../types';
 import {
   computeFlockLogs,
@@ -96,49 +97,16 @@ export function stripUndefined<T>(value: T): T {
   return value;
 }
 
+export function normalizeUserRole(role: unknown): UserRole {
+  if (role === 'Manager' || role === 'Supervisor' || role === 'Undefined') {
+    return role;
+  }
+  return 'Supervisor';
+}
+
 export function determineInitialEntryStatus(_user?: Pick<UserProfile, 'permitted'>): EntryStatus {
   // All authenticated farm users publish daily logs directly without an approval queue.
   return 'approved';
-}
-
-export function applyUserPermit(
-  users: UserProfile[],
-  logs: DailyLog[],
-  targetUid: string,
-  adminUser: Pick<UserProfile, 'uid' | 'displayName'>,
-  nowIso: string = new Date().toISOString()
-): {
-  users: UserProfile[];
-  logs: DailyLog[];
-  approvedLogIds: string[];
-} {
-  const approvedLogIds: string[] = [];
-  const nextUsers = users.map((u) =>
-    u.uid === targetUid
-      ? {
-          ...u,
-          permitted: true,
-          permittedAt: nowIso,
-          permittedBy: adminUser.displayName,
-        }
-      : u
-  );
-
-  const nextLogs = logs.map((log) => {
-    if (log.submittedByUid === targetUid && log.entryStatus === 'queued') {
-      approvedLogIds.push(log.id);
-      return {
-        ...log,
-        entryStatus: 'approved' as EntryStatus,
-        approvedByUid: adminUser.uid,
-        approvedAt: nowIso,
-        updatedAt: nowIso,
-      };
-    }
-    return log;
-  });
-
-  return { users: nextUsers, logs: nextLogs, approvedLogIds };
 }
 
 interface PersistedLocalState {
@@ -182,7 +150,10 @@ function loadLocalState(): PersistedLocalState {
             sheds: parsed.sheds.length > 0 ? parsed.sheds : SAMPLE_SHEDS,
             flocks: parsed.flocks,
             logs: parsed.logs,
-            users: parsed.users ?? [],
+            users: (parsed.users ?? []).map((u) => ({
+              ...u,
+              role: normalizeUserRole(u.role),
+            })),
             settings: {
               ...DEFAULT_SETTINGS,
               ...(parsed.settings ?? {}),
@@ -238,7 +209,9 @@ function loadSession(): PersistedSession {
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<PersistedSession>;
         return {
-          currentUser: parsed.currentUser ?? null,
+          currentUser: parsed.currentUser
+            ? { ...parsed.currentUser, role: normalizeUserRole(parsed.currentUser.role) }
+            : null,
           authType: parsed.authType ?? (parsed.currentUser ? 'demo' : null),
           isAdminMode: Boolean(parsed.isAdminMode),
           language: parsed.language === 'ur' ? 'ur' : 'en',
@@ -308,7 +281,9 @@ export interface FarmStoreContextValue {
   setGoogleAccessToken: (token: string | null) => void;
   isAdminMode: boolean;
   isFirebaseLive: boolean;
+  isOnline: boolean;
   syncStatus: SyncStatus;
+  pendingSyncItems: string[];
   lastSyncError: string | null;
   dismissSyncError: () => void;
 
@@ -339,8 +314,6 @@ export interface FarmStoreContextValue {
   auditLogs: AuditLog[];
   selectedFlockId: string;
   setSelectedFlockId: (id: string) => void;
-  queuedLogs: DailyLog[];
-  pendingQueueCount: number;
 
   // Team Chat & Cross-Tab Reference Viewer
   messages: ChatMessage[];
@@ -370,8 +343,6 @@ export interface FarmStoreContextValue {
     input: DailyLogInput
   ) => Promise<{ ok: boolean; log?: DailyLog; errors?: string[]; warnings?: string[] }>;
   deleteDailyLog: (logId: string, reason?: string) => Promise<void>;
-  permitUser: (targetUid: string) => Promise<void>;
-  rejectQueuedLog: (logId: string) => Promise<void>;
   createFlock: (
     data: CreateFlockInput
   ) => Promise<{ ok: boolean; flock?: Flock; error?: string; overlapFlock?: Flock }>;
@@ -446,7 +417,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
   const [hasPendingWrites, setHasPendingWrites] = useState<boolean>(false);
+  const [pendingSyncItems, setPendingSyncItems] = useState<string[]>([]);
   const [lastSyncError, setLastSyncError] = useState<string | null>(null);
+
+  const addPendingSync = useCallback((label: string) => {
+    setPendingSyncItems((prev) => (prev.includes(label) ? prev : [...prev, label]));
+  }, []);
+
+  const removePendingSync = useCallback((label: string) => {
+    setPendingSyncItems((prev) => prev.filter((item) => item !== label));
+  }, []);
 
   const reportSyncError = useCallback((context: string, err: unknown) => {
     console.error(`[Firestore Sync Error] ${context}:`, err);
@@ -524,11 +504,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
   }, [flocks, selectedFlockId]);
 
-  // Keep currentUser synced with users list (e.g. when permitted changes)
+  // Keep currentUser synced with users list (e.g. when role or displayName changes remotely)
   useEffect(() => {
     if (!currentUser) return;
     const latest = users.find((u) => u.uid === currentUser.uid);
-    if (latest && latest.permitted !== currentUser.permitted) {
+    if (
+      latest &&
+      (latest.permitted !== currentUser.permitted ||
+        latest.role !== currentUser.role ||
+        latest.displayName !== currentUser.displayName)
+    ) {
       setCurrentUser(latest);
     }
   }, [users, currentUser]);
@@ -564,9 +549,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
       const now = new Date().toISOString();
       let remoteProfile: Partial<UserProfile> | null = null;
+      let userDocExists = false;
       try {
         const snap = await getDoc(doc(services.db, 'users', fbUser.uid));
         if (snap.exists()) {
+          userDocExists = true;
           remoteProfile = snap.data() as Partial<UserProfile>;
         }
       } catch {
@@ -579,10 +566,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         fbUser.displayName ||
         fbUser.email?.split('@')[0] ||
         'Employee';
+      const resolvedRole = normalizeUserRole(remoteProfile?.role ?? existing?.role);
       const profile: UserProfile = {
         uid: fbUser.uid,
         displayName: preservedDisplayName,
         email: fbUser.email || remoteProfile?.email || existing?.email || '',
+        role: resolvedRole,
         photoURL: fbUser.photoURL || remoteProfile?.photoURL || existing?.photoURL,
         permitted: remoteProfile?.permitted ?? existing?.permitted ?? true,
         permittedAt: remoteProfile?.permittedAt ?? existing?.permittedAt,
@@ -599,9 +588,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           : [...prev, profile]
       );
       try {
-        await setDoc(doc(services.db, 'users', fbUser.uid), stripUndefined(profile), {
-          merge: true,
-        });
+        if (userDocExists) {
+          // Never overwrite backend-only immutable `role` on existing user docs
+          await updateDoc(
+            doc(services.db, 'users', fbUser.uid),
+            stripUndefined({
+              displayName: profile.displayName,
+              email: profile.email,
+              photoURL: profile.photoURL,
+              lastSeenAt: now,
+            })
+          );
+        } else {
+          await setDoc(doc(services.db, 'users', fbUser.uid), stripUndefined(profile));
+        }
         setLastSyncError(null);
       } catch (err) {
         reportSyncError('Sync user profile', err);
@@ -638,7 +638,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           collection(services.db, 'users'),
           (snap) => {
             if (!snap.metadata.fromCache || !snap.empty) {
-              setUsers(snap.docs.map((d) => d.data() as UserProfile));
+              setUsers(
+                snap.docs.map((d) => {
+                  const data = d.data() as UserProfile;
+                  return { ...data, role: normalizeUserRole(data.role) };
+                })
+              );
             }
             if (!snap.metadata.fromCache) setLastSyncError(null);
           },
@@ -703,9 +708,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const syncStatus: SyncStatus = useMemo(() => {
     if (!isOnline) return 'offline';
     if (!isFirebaseLive) return 'offline';
-    if (hasPendingWrites) return 'pending';
+    if (hasPendingWrites || pendingSyncItems.length > 0) return 'pending';
     return 'synced';
-  }, [isOnline, isFirebaseLive, hasPendingWrites]);
+  }, [isOnline, isFirebaseLive, hasPendingWrites, pendingSyncItems.length]);
 
   const setLanguage = useCallback((lang: Language) => {
     setLanguageState(lang);
@@ -757,11 +762,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setGoogleAccessToken(accessToken);
     const now = new Date().toISOString();
     let remoteProfile: Partial<UserProfile> | null = null;
+    let userDocExists = false;
     const services = getFirebaseServices();
     if (services) {
       try {
         const snap = await getDoc(doc(services.db, 'users', user.uid));
         if (snap.exists()) {
+          userDocExists = true;
           remoteProfile = snap.data() as Partial<UserProfile>;
         }
       } catch (err) {
@@ -769,6 +776,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
     }
     const existing = users.find((u) => u.uid === user.uid);
+    const resolvedRole = normalizeUserRole(remoteProfile?.role ?? existing?.role);
     const profile: UserProfile = {
       uid: user.uid,
       displayName:
@@ -778,6 +786,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         user.email?.split('@')[0] ||
         'Employee',
       email: user.email || remoteProfile?.email || existing?.email || '',
+      role: resolvedRole,
       photoURL: user.photoURL || remoteProfile?.photoURL || existing?.photoURL,
       permitted: remoteProfile?.permitted ?? existing?.permitted ?? true,
       permittedAt: remoteProfile?.permittedAt ?? existing?.permittedAt,
@@ -795,9 +804,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     );
     if (services) {
       try {
-        await setDoc(doc(services.db, 'users', user.uid), stripUndefined(profile), {
-          merge: true,
-        });
+        if (userDocExists) {
+          await updateDoc(
+            doc(services.db, 'users', user.uid),
+            stripUndefined({
+              displayName: profile.displayName,
+              email: profile.email,
+              photoURL: profile.photoURL,
+              lastSeenAt: now,
+            })
+          );
+        } else {
+          await setDoc(doc(services.db, 'users', user.uid), stripUndefined(profile));
+        }
         setLastSyncError(null);
       } catch (err) {
         reportSyncError('Write user profile on sign-in', err);
@@ -813,11 +832,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (role === 'admin') {
         const existing = users.find((u) => u.uid === 'user-numan');
         profile = existing
-          ? { ...existing, displayName: trimmedCustom || existing.displayName, lastSeenAt: now }
+          ? {
+              ...existing,
+              role: 'Manager',
+              displayName: trimmedCustom || existing.displayName,
+              lastSeenAt: now,
+            }
           : {
               uid: 'user-numan',
               displayName: trimmedCustom || 'Numan (Owner / Admin)',
               email: 'numan@tayyibpoultry.pk',
+              role: 'Manager',
               permitted: true,
               isAdmin: true,
               createdAt: now,
@@ -826,11 +851,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       } else if (role === 'supervisor') {
         const existing = users.find((u) => u.uid === 'user-ashraf');
         profile = existing
-          ? { ...existing, displayName: trimmedCustom || existing.displayName, lastSeenAt: now }
+          ? {
+              ...existing,
+              role: 'Supervisor',
+              displayName: trimmedCustom || existing.displayName,
+              lastSeenAt: now,
+            }
           : {
               uid: 'user-ashraf',
               displayName: trimmedCustom || 'Ashraf (Shed Supervisor)',
               email: 'ashraf@tayyibpoultry.pk',
+              role: 'Supervisor',
               permitted: true,
               createdAt: now,
               lastSeenAt: now,
@@ -840,6 +871,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         profile = existingNew
           ? {
               ...existingNew,
+              role: 'Supervisor',
               permitted: true,
               displayName: trimmedCustom || existingNew.displayName,
               lastSeenAt: now,
@@ -848,6 +880,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
               uid: 'user-new-staff',
               displayName: trimmedCustom || 'Bilal (Shed Staff)',
               email: 'bilal@tayyibpoultry.pk',
+              role: 'Supervisor',
               permitted: true,
               createdAt: now,
               lastSeenAt: now,
@@ -933,9 +966,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const lockAdminMode = useCallback(() => {
     setIsAdminMode(false);
   }, []);
-
-  const queuedLogs: DailyLog[] = useMemo(() => [], []);
-  const pendingQueueCount = 0;
 
   const getComputedLogs = useCallback(
     (flockId: string): ComputedDailyLog[] => {
@@ -1030,8 +1060,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       const services = isFirebaseLive ? getFirebaseServices() : null;
       if (services?.auth.currentUser) {
+        const syncLabel = `Daily Log: ${flock.flockNumber} (${input.date})`;
+        addPendingSync(syncLabel);
         try {
           await setDoc(doc(services.db, 'dailyLogs', id), stripUndefined(newLog));
+          removePendingSync(syncLabel);
           setLastSyncError(null);
         } catch (err) {
           reportSyncError('Save daily log', err);
@@ -1098,95 +1131,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         trimmedReason ? { deleted: true, reason: trimmedReason } : { deleted: true }
       );
     },
-    [isAdminMode, logs, flocks, isFirebaseLive, appendAudit]
-  );
-
-  const permitUser = useCallback(
-    async (targetUid: string) => {
-      const actor = currentUser ?? { uid: 'admin', displayName: 'Admin' };
-      const now = new Date().toISOString();
-      const targetUser = users.find((u) => u.uid === targetUid);
-      const { users: nextUsers, logs: nextLogs, approvedLogIds } = applyUserPermit(
-        users,
-        logs,
-        targetUid,
-        actor,
-        now
-      );
-      setUsers(nextUsers);
-      setLogs(nextLogs);
-
-      const services = isFirebaseLive ? getFirebaseServices() : null;
-      if (services?.auth.currentUser) {
-        try {
-          const batch = writeBatch(services.db);
-          const updatedUser = nextUsers.find((u) => u.uid === targetUid);
-          if (updatedUser) {
-            batch.set(doc(services.db, 'users', targetUid), stripUndefined(updatedUser), {
-              merge: true,
-            });
-          }
-          for (const lid of approvedLogIds) {
-            const updatedLog = nextLogs.find((l) => l.id === lid);
-            if (updatedLog) {
-              batch.set(doc(services.db, 'dailyLogs', lid), stripUndefined(updatedLog), {
-                merge: true,
-              });
-            }
-          }
-          await batch.commit();
-          setLastSyncError(null);
-        } catch (err) {
-          reportSyncError('Permit user', err);
-        }
-      }
-
-      await appendAudit(
-        'USER_PERMIT',
-        'user',
-        targetUid,
-        `Permanently permitted ${targetUser?.displayName ?? targetUid} and approved ${approvedLogIds.length} queued log(s).`,
-        { permitted: false },
-        { permitted: true, approvedLogIds }
-      );
-    },
-    [currentUser, users, logs, isFirebaseLive, appendAudit]
-  );
-
-  const rejectQueuedLog = useCallback(
-    async (logId: string) => {
-      const now = new Date().toISOString();
-      const existing = logs.find((l) => l.id === logId);
-      if (!existing) return;
-      const updated: DailyLog = {
-        ...existing,
-        entryStatus: 'rejected',
-        updatedAt: now,
-      };
-      setLogs((prev) => prev.map((l) => (l.id === logId ? updated : l)));
-
-      const services = isFirebaseLive ? getFirebaseServices() : null;
-      if (services?.auth.currentUser) {
-        try {
-          await setDoc(doc(services.db, 'dailyLogs', logId), stripUndefined(updated), {
-            merge: true,
-          });
-          setLastSyncError(null);
-        } catch (err) {
-          reportSyncError('Reject queued log', err);
-        }
-      }
-
-      await appendAudit(
-        'USER_REJECT',
-        'dailyLog',
-        logId,
-        `Rejected queued log ${logId} submitted by ${existing.submittedByName}.`,
-        { entryStatus: existing.entryStatus },
-        { entryStatus: 'rejected' }
-      );
-    },
-    [logs, isFirebaseLive, appendAudit]
+    [isAdminMode, logs, flocks, isFirebaseLive, appendAudit, reportSyncError]
   );
 
   const createFlock = useCallback(
@@ -1248,8 +1193,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       const services = isFirebaseLive ? getFirebaseServices() : null;
       if (services?.auth.currentUser) {
+        const syncLabel = `Flock: ${flock.flockNumber}`;
+        addPendingSync(syncLabel);
         try {
           await setDoc(doc(services.db, 'flocks', flock.id), stripUndefined(flock));
+          removePendingSync(syncLabel);
           setLastSyncError(null);
         } catch (err) {
           reportSyncError('Create flock', err);
@@ -1513,6 +1461,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         text: trimmed,
         senderUid: currentUser.uid,
         senderName: currentUser.displayName,
+        senderRole: currentUser.role,
         senderPhotoURL: currentUser.photoURL ?? null,
         createdAt: now,
         attachment: attachment ?? null,
@@ -1527,15 +1476,18 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
       const services = isFirebaseLive ? getFirebaseServices() : null;
       if (services?.auth.currentUser) {
+        const syncLabel = `Chat Message (${msg.text.slice(0, 24) || msg.attachment?.label || 'Link'})`;
+        addPendingSync(syncLabel);
         try {
           await setDoc(doc(services.db, 'messages', msg.id), stripUndefined(msg));
+          removePendingSync(syncLabel);
           setLastSyncError(null);
         } catch (err) {
           reportSyncError('Send chat message', err);
         }
       }
     },
-    [currentUser, isFirebaseLive, reportSyncError]
+    [currentUser, isFirebaseLive, addPendingSync, removePendingSync, reportSyncError]
   );
 
   const deleteMessage = useCallback(
@@ -1545,8 +1497,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       }
       const target = messages.find((m) => m.id === messageId);
       if (!target) return;
-      if (!isAdminMode && target.senderUid !== currentUser.uid) {
-        throw new Error('Only the sender or an Admin can delete this message.');
+      if (target.senderUid !== currentUser.uid && currentUser.role !== 'Manager') {
+        throw new Error('Only the sender or a Manager can delete this message.');
       }
 
       setMessages((prev) => prev.filter((m) => m.id !== messageId));
@@ -1561,7 +1513,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
       }
     },
-    [currentUser, isAdminMode, messages, isFirebaseLive, reportSyncError]
+    [currentUser, messages, isFirebaseLive, reportSyncError]
   );
 
   const discussInChat = useCallback((att: ChatAttachment) => {
@@ -1611,7 +1563,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setGoogleAccessToken,
     isAdminMode,
     isFirebaseLive,
+    isOnline,
     syncStatus,
+    pendingSyncItems,
     lastSyncError,
     dismissSyncError,
     language,
@@ -1634,8 +1588,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     auditLogs,
     selectedFlockId,
     setSelectedFlockId,
-    queuedLogs,
-    pendingQueueCount,
     messages,
     sendMessage,
     deleteMessage,
@@ -1654,8 +1606,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     getFlockSummary,
     submitDailyLog,
     deleteDailyLog,
-    permitUser,
-    rejectQueuedLog,
     createFlock,
     closeFlock,
     reopenFlock,

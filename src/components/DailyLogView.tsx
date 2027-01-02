@@ -157,21 +157,6 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
     setWarnings([]);
   }, [existingForDate, selectedFlockId, logDate]);
 
-  // Tactile stepper helpers
-  const stepFeed = (setter: React.Dispatch<React.SetStateAction<string>>, current: string, delta: number) => {
-    const base = current.trim() === '' ? 0 : Number(current);
-    const safe = Number.isFinite(base) ? base : 0;
-    const next = Math.max(0, roundTo(safe + delta, 2));
-    setter(String(next));
-  };
-
-  const stepMort = (setter: React.Dispatch<React.SetStateAction<string>>, current: string, delta: number) => {
-    const base = current.trim() === '' ? 0 : Number(current);
-    const safe = Number.isFinite(base) ? base : 0;
-    const next = Math.max(0, Math.round(safe + delta));
-    setter(String(next));
-  };
-
   // Live calculations
   const bagWeightKg = settings.feedBagWeightKg || selectedFlock?.bagWeightKg || 50;
   const parsedDayFeed = dayFeedStr.trim() === '' ? 0 : Number(dayFeedStr);
@@ -414,7 +399,7 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
                 {ageDay >= 1 ? `${t('dayLabel')} ${ageDay}` : '—'}
               </span>
               <span className="hero-pill mono">
-                {survivalPct}% {language === 'ur' ? 'زندہ' : 'Alive'}
+                {survivalPct}% {t('aliveLabel')}
               </span>
               <span className="hero-pill mono">
                 {liveRemainingBirds.toLocaleString()} / {selectedFlock.initialBirdCount.toLocaleString()}
@@ -510,94 +495,46 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
                 <Wheat size={18} style={{ color: 'var(--amber)' }} />
                 <span>{t('feedSection')}</span>
               </h2>
-              <span className="badge badge-warn mono">1 bag = {bagWeightKg} kg</span>
+              <span className="badge badge-warn mono">
+                1 {t('bagsUnit')} = {bagWeightKg} {t('kgUnit')}
+              </span>
             </div>
 
             <div className="focal-card-body">
               <div className="big-num-grid">
-                <div className="big-num-well">
+                <div className="plain-num-field">
                   <label className="field-label" htmlFor="day-feed-input">
                     {t('dayFeed')}
                   </label>
-                  <input
-                    id="day-feed-input"
-                    type="text"
-                    inputMode="decimal"
-                    className="big-num-input"
-                    value={dayFeedStr}
-                    onChange={(e) => setDayFeedStr(e.target.value)}
-                    placeholder="0"
-                  />
-                  <div className="stepper-row">
-                    <button
-                      type="button"
-                      className="stepper-pill stepper-pill-feed"
-                      onClick={() => stepFeed(setDayFeedStr, dayFeedStr, -1)}
-                      aria-label="Decrease Day Feed by 1"
-                    >
-                      -1
-                    </button>
-                    {settings.allowPartialBags && (
-                      <button
-                        type="button"
-                        className="stepper-pill stepper-pill-feed"
-                        onClick={() => stepFeed(setDayFeedStr, dayFeedStr, 0.5)}
-                        aria-label="Increase Day Feed by 0.5"
-                      >
-                        +0.5
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="stepper-pill stepper-pill-feed"
-                      onClick={() => stepFeed(setDayFeedStr, dayFeedStr, 1)}
-                      aria-label="Increase Day Feed by 1"
-                    >
-                      +1
-                    </button>
+                  <div className="plain-num-input-wrap">
+                    <input
+                      id="day-feed-input"
+                      type="text"
+                      inputMode="decimal"
+                      className="big-num-input"
+                      value={dayFeedStr}
+                      onChange={(e) => setDayFeedStr(e.target.value)}
+                      placeholder="0"
+                    />
+                    <span className="plain-num-unit">{t('bagsUnit')}</span>
                   </div>
                 </div>
 
-                <div className="big-num-well">
+                <div className="plain-num-field">
                   <label className="field-label" htmlFor="night-feed-input">
                     {t('nightFeed')}
                   </label>
-                  <input
-                    id="night-feed-input"
-                    type="text"
-                    inputMode="decimal"
-                    className="big-num-input"
-                    value={nightFeedStr}
-                    onChange={(e) => setNightFeedStr(e.target.value)}
-                    placeholder="0"
-                  />
-                  <div className="stepper-row">
-                    <button
-                      type="button"
-                      className="stepper-pill stepper-pill-feed"
-                      onClick={() => stepFeed(setNightFeedStr, nightFeedStr, -1)}
-                      aria-label="Decrease Night Feed by 1"
-                    >
-                      -1
-                    </button>
-                    {settings.allowPartialBags && (
-                      <button
-                        type="button"
-                        className="stepper-pill stepper-pill-feed"
-                        onClick={() => stepFeed(setNightFeedStr, nightFeedStr, 0.5)}
-                        aria-label="Increase Night Feed by 0.5"
-                      >
-                        +0.5
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="stepper-pill stepper-pill-feed"
-                      onClick={() => stepFeed(setNightFeedStr, nightFeedStr, 1)}
-                      aria-label="Increase Night Feed by 1"
-                    >
-                      +1
-                    </button>
+                  <div className="plain-num-input-wrap">
+                    <input
+                      id="night-feed-input"
+                      type="text"
+                      inputMode="decimal"
+                      className="big-num-input"
+                      value={nightFeedStr}
+                      onChange={(e) => setNightFeedStr(e.target.value)}
+                      placeholder="0"
+                    />
+                    <span className="plain-num-unit">{t('bagsUnit')}</span>
                   </div>
                 </div>
               </div>
@@ -639,85 +576,39 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
 
             <div className="focal-card-body">
               <div className="big-num-grid">
-                <div className="big-num-well">
+                <div className="plain-num-field">
                   <label className="field-label" htmlFor="day-mort-input">
                     {mortLabel1}
                   </label>
-                  <input
-                    id="day-mort-input"
-                    type="text"
-                    inputMode="numeric"
-                    className="big-num-input"
-                    value={dayMortStr}
-                    onChange={(e) => setDayMortStr(e.target.value)}
-                    placeholder="—"
-                  />
-                  <div className="stepper-row">
-                    <button
-                      type="button"
-                      className="stepper-pill stepper-pill-mort"
-                      onClick={() => stepMort(setDayMortStr, dayMortStr, -1)}
-                      aria-label="Decrease Day Mortality by 1"
-                    >
-                      -1
-                    </button>
-                    <button
-                      type="button"
-                      className="stepper-pill stepper-pill-mort"
-                      onClick={() => stepMort(setDayMortStr, dayMortStr, 1)}
-                      aria-label="Increase Day Mortality by 1"
-                    >
-                      +1
-                    </button>
-                    <button
-                      type="button"
-                      className="stepper-pill stepper-pill-mort"
-                      onClick={() => stepMort(setDayMortStr, dayMortStr, 5)}
-                      aria-label="Increase Day Mortality by 5"
-                    >
-                      +5
-                    </button>
+                  <div className="plain-num-input-wrap">
+                    <input
+                      id="day-mort-input"
+                      type="text"
+                      inputMode="numeric"
+                      className="big-num-input"
+                      value={dayMortStr}
+                      onChange={(e) => setDayMortStr(e.target.value)}
+                      placeholder="0"
+                    />
+                    <span className="plain-num-unit">{t('birdsUnit')}</span>
                   </div>
                 </div>
 
-                <div className="big-num-well">
+                <div className="plain-num-field">
                   <label className="field-label" htmlFor="night-mort-input">
                     {mortLabel2}
                   </label>
-                  <input
-                    id="night-mort-input"
-                    type="text"
-                    inputMode="numeric"
-                    className="big-num-input"
-                    value={nightMortStr}
-                    onChange={(e) => setNightMortStr(e.target.value)}
-                    placeholder="—"
-                  />
-                  <div className="stepper-row">
-                    <button
-                      type="button"
-                      className="stepper-pill stepper-pill-mort"
-                      onClick={() => stepMort(setNightMortStr, nightMortStr, -1)}
-                      aria-label="Decrease Night Mortality by 1"
-                    >
-                      -1
-                    </button>
-                    <button
-                      type="button"
-                      className="stepper-pill stepper-pill-mort"
-                      onClick={() => stepMort(setNightMortStr, nightMortStr, 1)}
-                      aria-label="Increase Night Mortality by 1"
-                    >
-                      +1
-                    </button>
-                    <button
-                      type="button"
-                      className="stepper-pill stepper-pill-mort"
-                      onClick={() => stepMort(setNightMortStr, nightMortStr, 5)}
-                      aria-label="Increase Night Mortality by 5"
-                    >
-                      +5
-                    </button>
+                  <div className="plain-num-input-wrap">
+                    <input
+                      id="night-mort-input"
+                      type="text"
+                      inputMode="numeric"
+                      className="big-num-input"
+                      value={nightMortStr}
+                      onChange={(e) => setNightMortStr(e.target.value)}
+                      placeholder="0"
+                    />
+                    <span className="plain-num-unit">{t('birdsUnit')}</span>
                   </div>
                 </div>
               </div>
@@ -795,7 +686,7 @@ export const DailyLogView: React.FC<DailyLogViewProps> = ({
             >
               <MessageSquarePlus size={15} />
               <span>
-                {language === 'ur' ? 'ریمارکس شامل کریں' : 'Add Urdu Note'}
+                {showRemarksBox ? t('hideNoteBtn') : t('addNoteBtn')}
                 {remarks.trim() ? ' •' : ''}
               </span>
             </button>

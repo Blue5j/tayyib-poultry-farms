@@ -150,7 +150,9 @@ export const Header: React.FC<HeaderProps> = ({ onRequestAdminUnlock }) => {
     currentUser,
     isAdminMode,
     lockAdminMode,
+    isOnline,
     syncStatus,
+    pendingSyncItems,
     language,
     toggleLanguage,
     t,
@@ -158,6 +160,8 @@ export const Header: React.FC<HeaderProps> = ({ onRequestAdminUnlock }) => {
     settings,
     updateDisplayName,
   } = useFarmStore();
+
+  const [showPendingPopover, setShowPendingPopover] = useState(false);
 
   const [showNameModal, setShowNameModal] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
@@ -215,10 +219,55 @@ export const Header: React.FC<HeaderProps> = ({ onRequestAdminUnlock }) => {
           </div>
 
           <div className="header-controls">
-            <span className={`sync-pill sync-pill-${syncStatus}`} title={`Sync: ${syncLabel}`}>
-              <span className={`sync-dot sync-dot-${syncStatus}`} />
-              <span>{syncLabel}</span>
-            </span>
+            {!isOnline ? (
+              <span className="sync-pill sync-pill-no-internet" role="status">
+                <span className="sync-dot sync-dot-no-internet" />
+                <span>{t('noInternetConnection')}</span>
+              </span>
+            ) : syncStatus === 'pending' ? (
+              <div
+                className="sync-popover-wrap"
+                onMouseEnter={() => setShowPendingPopover(true)}
+                onMouseLeave={() => setShowPendingPopover(false)}
+              >
+                <button
+                  type="button"
+                  className="sync-pill sync-pill-pending"
+                  style={{ border: 'none', cursor: 'pointer' }}
+                  onClick={() => setShowPendingPopover((v) => !v)}
+                  aria-expanded={showPendingPopover}
+                >
+                  <span className="sync-dot sync-dot-pending" />
+                  <span>
+                    {t('syncPending')}
+                    {pendingSyncItems.length > 0 ? ` (${pendingSyncItems.length})` : ''}
+                  </span>
+                </button>
+                {showPendingPopover && (
+                  <div className="sync-popover" role="tooltip">
+                    <div style={{ fontWeight: 700, marginBottom: 6, color: 'var(--amber-deep)' }}>
+                      {t('pendingSyncItemsTitle')}
+                    </div>
+                    {pendingSyncItems.length === 0 ? (
+                      <div style={{ color: 'var(--ink-secondary)' }}>{t('syncingToCloud')}</div>
+                    ) : (
+                      <ul style={{ margin: 0, paddingInlineStart: 16, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        {pendingSyncItems.map((item, idx) => (
+                          <li key={idx} style={{ color: 'var(--ink)' }}>
+                            {item}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <span className={`sync-pill sync-pill-${syncStatus}`} title={syncLabel}>
+                <span className={`sync-dot sync-dot-${syncStatus}`} />
+                <span>{syncLabel}</span>
+              </span>
+            )}
 
             <button
               type="button"
